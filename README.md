@@ -1,14 +1,53 @@
-# CacheSpark — Local AI agent memory & 3D Markdown knowledge graph
+# CacheSpark — A local second brain for AI coding agents
 
-**See which notes your agents retrieve.** CacheSpark turns a folder of Markdown files into a live, navigable 3D graph and an [MCP server](#connect-an-mcp-client). Ask for a few source passages instead of attaching an entire folder. No hosted vector database or model API key required.
+**Give a new agent the project decisions it needs without pasting the whole wiki into chat.** CacheSpark turns Markdown notes into a searchable project memory. Its [Model Context Protocol (MCP) server](#connect-an-mcp-client) returns short excerpts with file paths. A live **3D knowledge graph** shows you which notes each agent retrieved.
 
-Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [คู่มือภาษาไทย](#คู่มือภาษาไทย) · [Controls](#controls) · [Appearance](#appearance)
+Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
 
-[![Live 3D rotation with concurrent cyan and orange MCP retrievals](docs/images/orbit.gif)](docs/images/orbit.mp4)
+[![Two MCP clients retrieve notes in a rotating 3D Markdown knowledge graph](docs/images/orbit.gif)](docs/images/orbit.mp4)
 
-[Full recording · MP4, 13 s](docs/images/orbit.mp4) · [Full-resolution still](docs/images/dual.png) · [Try these 18 sample notes](examples/Orbit)
+[Watch the 13-second recording](docs/images/orbit.mp4) · [Inspect the full-resolution trace](docs/images/dual.png) · [Explore the 18 sample notes](examples/Orbit)
 
-Two local test clients requested different notes at the same time via MCP. **Cyan** marks the Codex label reading about exposures; **orange** marks the Grok label reading about archiving. Each trace names the last source read. Multiple returned sources can glow for about 14 seconds. The recording shows actual tool calls, not live provider accounts or a model’s hidden thoughts. Background sparks are decorative.
+In this recording, two local MCP test clients read the same folder at once. **Cyan** traces the Codex label looking up exposures. **Orange** traces the Grok label checking archive policy. Click a trace to inspect its last source. The highlights show tool activity, not a model’s private reasoning. Ambient sparks are decorative.
+
+## Why use a second brain for a project?
+
+Imagine picking up a bug after a handoff. The ticket says “retry failed uploads,” but the reason for the retry limit lives in an architecture decision and the acceptance tests live in a release checklist. A new agent needs those passages and their sources, not every meeting note.
+
+| What you need | How CacheSpark helps |
+|---|---|
+| Get a new agent oriented | Keep a project map in Markdown. Link the feature spec, decisions and test plan. Explore those links in 3D and ask the agent to retrieve the rule behind a change. |
+| Use less of the context window | Keyword and local semantic search rank passages. The context router skips repeated text and lower-ranked matches, then returns up to **3 sources within 1,000 tokens** per recall. |
+| Check what the agent saw | Inspect the source paths, open the original notes and compare excerpt size with the full selected files in **Tokens**. |
+| Hand work to another agent | Connect both clients to the same Brain with separate permissions. Saved Markdown changes are reindexed. Optional saved facts stay in that Brain’s local SQLite database. |
+
+**Measured example:** [Try the Orbit question](#try-a-real-retrieval). Three matched files took **245 tokens** in full. CacheSpark returned **194 tokens** with sources, **20.8% fewer** in this example. This measures document input, not total chat cost or answer quality.
+
+### Inspiration: Andrej Karpathy’s LLM Wiki
+
+CacheSpark takes inspiration from [Andrej Karpathy’s LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): build a linked knowledge base that remains useful across sessions. Karpathy describes an LLM maintaining the wiki over time. CacheSpark works with the Markdown you already maintain. It indexes notes, groups related material and lets agents retrieve selected passages without rewriting your files.
+
+The graph is for exploring relationships. The MCP tool returns **text and file paths**, not a 3D scene or a complete map of your source code. Start with a folder of project documentation, not a bare code repository. No hosted vector database or model API key is required by CacheSpark.
+
+## Agent quickstart
+
+[Install on Windows](#install-on-windows), open [Orbit](examples/Orbit) as a Brain, then [connect a trusted stdio MCP client](#connect-an-mcp-client) with **Search and read**. To preview the same retrieval without a client, paste the question into **Get context (10)**.
+
+| MCP tool | Example arguments | Result |
+|---|---|---|
+| `cachespark_recall` | `{"question":"How many frames for star trails, and what gap?"}` | Ranked passages with source paths. The agent writes the answer. |
+| `cachespark_remember` | `{"fact":"Review the contact sheet before exporting the final stack."}` | Saves a local fact only with **Read and save memories** permission. |
+
+**A handoff prompt for your own project** — replace the feature and filenames with yours:
+
+```text
+Before changing upload retries, use cachespark_recall to find the retry
+limit, why it was chosen, and the tests that cover it. Cite the source
+paths. If a decision is missing, ask a narrower follow-up or open the
+referenced note. Flag conflicts before proposing a change.
+```
+
+For better results, put the decision and its reason under a clear heading, use descriptive filenames and link to the relevant test plan. Keep secrets out of the Brain. A client may forward excerpts to its model provider.
 
 ## Install on Windows
 
@@ -97,6 +136,8 @@ Answer using the retrieved passage and cite its file.
 
 In [Star trails.md](examples/Orbit/Star%20trails.md), the plan is **120 frames, 20 seconds each, with a 2-second gap**. In the pictured run, three complete source files measured 245 tokens; the excerpts measured 194 (20.8% fewer). This compares documents only using `o200k_base`, not the entire prompt, the bill or answer accuracy. Results vary by question.
 
+**Check whether the excerpts are useful:** The same response also includes [Interval timer.md](examples/Orbit/Interval%20timer.md). If your timer measures from the start of one shot to the start of the next, set it to **22 seconds** (20 seconds of exposure + 2 seconds of pause). The 2-second setting alone is correct only for a timer that measures the pause. This is why both the number and its source matter.
+
 - **Live update:** Copy Orbit to a test folder, open it and change the gap in `Star trails.md`. Save, wait for indexing, then repeat the question.
 - **Optional memory:** With save access, request `cachespark_remember` with `fact` set to “Review the contact sheet before exporting the final stack.” Repeating the same fact does not add a duplicate. Open the memory and choose **Forget this memory** to remove it.
 - **Limits:** `question` accepts 2–300 characters; retrieval returns up to three sources within 1,000 tokens. `fact` accepts 12–900 characters. Never store credentials.
@@ -125,6 +166,14 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 </details>
 
 ## คู่มือภาษาไทย
+
+**CacheSpark คือ Second Brain สำหรับเอเจนต์เขียนโค้ด** เวลาเปลี่ยนเอเจนต์หรือเริ่มแชตใหม่ ให้ถามถึงกฎที่ต้องใช้พร้อมเหตุผลและที่มา แทนการส่งเอกสารทั้งโปรเจกต์เข้าแชต ระบบค้นจากคำและความหมาย ตัดข้อความซ้ำ แล้วส่งข้อความที่คัดไว้ไม่เกิน 3 แหล่ง รวมไม่เกิน 1,000 โทเคนต่อการเรียกค้นหนึ่งครั้ง
+
+ได้แรงบันดาลใจจาก [LLM Wiki ของ Andrej Karpathy](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) ที่ให้ความรู้สะสมและเชื่อมโยงกันข้ามรอบการทำงาน ส่วน CacheSpark ใช้ไฟล์ Markdown ที่คุณดูแลอยู่แล้ว ไม่เขียนวิกิทับให้เอง คนดูโครงสร้างและประวัติการอ่านบนกราฟ 3D ส่วนเอเจนต์ได้ข้อความพร้อมพาธไฟล์ผ่าน MCP
+
+**ตัวอย่างส่งต่องาน:** “ก่อนแก้ระบบอัปโหลด ให้ใช้ `cachespark_recall` หาว่าเราลองส่งซ้ำได้กี่ครั้ง เพราะอะไร และต้องทดสอบเคสไหนบ้าง อ้างพาธต้นฉบับทุกข้อ ถ้าหาเหตุผลไม่พบให้บอกว่าขาดข้อมูลอะไร”
+
+### เริ่มใช้งาน
 
 1. ติดตั้ง Git กับ Node.js 24.18 ขึ้นไปบน Windows 64 บิต แล้วรันคำสั่งใน [Install on Windows](#install-on-windows) ตามลำดับ เลือกธง **24 → ไทย** ตัวโปรแกรมจะจำภาษาไว้
 2. กด **Brain (2) → เปิด Brain จากโฟลเดอร์ (26)** แล้วเลือก `examples/Orbit` ลองค้นหา Orbit ด้วย Ctrl+K คลิกโน้ต ปิดแผงรายละเอียด แล้วลากเมาส์หมุนดูความลึก
