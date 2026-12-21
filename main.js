@@ -1,7 +1,7 @@
 import {languageMenu,lang,tr} from './locale.js'
 import {installAppearance} from './appearance.js'
 languageMenu()
-import {install} from './insights.js'
+import {install,contextForm} from './insights.js'
 import * as brain from './neuron.js'
 const $=s=>document.querySelector(s)
 let layer=true,graph,map,current='HANDOFF.md',all=false,side='',seq=0,notice,delay,queryId=0
@@ -17,7 +17,7 @@ function row(title,sub,fn,where=info){
  return el
 }
 function show(type,name){
- seq++;side=type;panel.hidden=false;info.replaceChildren();panel.scrollTop=0;$('#kind').textContent=name
+ panel.classList.toggle('reading',type==='note');seq++;side=type;panel.hidden=false;info.replaceChildren();panel.scrollTop=0;$('#kind').textContent=name
 }
 function hide(){seq++;side='';panel.hidden=true}
 function toast(msg){$('#toast').textContent=msg;$('#toast').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('#toast').hidden=true,3400)}
@@ -47,7 +47,8 @@ function choose(id){
 }
 async function details(log){
  const n=map.get(current)
- if(!n)return
+ if(!n){hide();return}
+ const keep=!log&&side==='note',tab=keep?$('.viewTabs [aria-pressed=true]')?.textContent:'',seed=keep?$('#info textarea')?.value:''
  show('note','NOTE  /  '+(n.group==='โฟลเดอร์หลัก'?tr(n.group):n.group))
  const s=seq
  item('h2',n.heading);item('p',n.id)
@@ -69,6 +70,7 @@ async function details(log){
    }
  }
  const box=item('div','')
+ info.insertBefore(box,info.children[2])
  for(const [label,ids] of [[tr('ลิงก์ออก'),n.out],[tr('ลิงก์เข้า'),n.in]]){
    item('h4',label+' · '+ids.length)
    for(const id of ids)row(map.get(id).name,id,()=>choose(id))
@@ -79,8 +81,45 @@ async function details(log){
    const id=p.a===n.id?p.b:p.a
    row(map.get(id).name,tr('ความคล้าย')+' '+p.score.toFixed(3),()=>choose(id))
  }
- const lines=await post('/note',{id:n.id,log})
- if(s===seq)for(const line of lines.filter(x=>x!==n.heading).slice(0,3))item('p',line,box)
+ const doc=await post('/document',{id:n.id,log})
+ if(s!==seq)return
+ if(!doc.html){item('p',tr('เชื่อมต่อไม่ได้'),box);return}
+ const tabs=item('div','',box);tabs.className='viewTabs'
+ const buttons=new Map()
+ for(const name of ['Human View','Agent View','MCP View']){
+   const b=item('button',name,tabs),body=item('div','',box)
+   buttons.set(name,b)
+   b.onclick=()=>{
+     for(const a of buttons.values())a.setAttribute('aria-pressed',String(a===b))
+     for(const child of box.children)child.hidden=child!==tabs&&child!==body
+   }
+   if(name==='Human View'){
+     item('p',tr(doc.markdown.trim()?'โหมดอ่าน · ปิดสคริปต์และสื่อภายนอก':'ไม่พบข้อความในไฟล์'),body)
+     const frame=item('iframe','',body)
+     frame.title=n.id;frame.setAttribute('sandbox','');frame.srcdoc=doc.html
+   }else if(name==='Agent View'){
+     const actions=item('div','',body);actions.className='docActions'
+     const saving=doc.source?' · '+(100-100*doc.agent/doc.source).toFixed(1)+'%':''
+     item('span','Source '+doc.source+' → MD '+doc.agent+' tokens'+saving,actions)
+     const copy=item('button',tr('คัดลอก'),actions)
+     copy.onclick=async()=>{
+       try{await navigator.clipboard.writeText(doc.markdown);toast(tr('คัดลอกแล้ว'))}
+       catch{toast(tr('เชื่อมต่อไม่ได้'))}
+     }
+     const save=item('button','↓ .md',actions)
+     save.onclick=()=>{
+       const a=document.createElement('a')
+       a.download=n.id.split('/').pop().replace(/\.(html?|md)$/i,'')+'.md'
+       a.href=URL.createObjectURL(new Blob([doc.markdown],{type:'text/markdown;charset=utf-8'}))
+       a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+     }
+     item('pre',doc.markdown||tr('ไม่พบข้อความในไฟล์'),body).className='md'
+   }else{
+     item('p',tr('ค้นทั้ง Brain · ตัวอย่างผลลัพธ์ของ cachespark_recall'),body)
+     contextForm(body,{item,post,choose,row},seed)
+   }
+ }
+ buttons.get(tab||'Human View').click()
 }
 function folders(){
  show('folders','BRAIN  /  FOLDERS')
@@ -198,7 +237,7 @@ stream.addEventListener('graph',e=>{
  for(const c of graph.changes||[])if(c.prev===current)current=c.id
  refresh(!first,(graph.changes||[]).map(c=>c.id))
  insights()
- if(!graph.nodes.length)$('#subtitle').textContent=tr('ยังไม่มีโน้ต · เพิ่มไฟล์ .md ในโฟลเดอร์นี้')
+ if(!graph.nodes.length)$('#subtitle').textContent=tr('ยังไม่มีโน้ต · เพิ่มไฟล์ .md / .html / .htm ในโฟลเดอร์นี้')
  for(const actor of actors){
    const entry=graph.history.find(e=>e.kind===actor)
    if(entry)trace(entry,first&&Date.now()-entry.ts<14000)

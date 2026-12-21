@@ -22,6 +22,7 @@ export async function semanticIndex(db,state,valid=()=>true){
  const get=db.prepare('SELECT * FROM vectors WHERE id=?'),put=db.prepare('INSERT OR REPLACE INTO vectors VALUES(?,?,?)')
  const vec=new Map(),pending=[]
  for(const f of state.files.values()){
+   if(f.html&&!f.lines.length)continue
    if(/(^|\/)before\//i.test(f.id))continue
    const text=summary(f),hash=createHash('sha256').update(text).digest('hex'),old=get.get(f.id)
    if(old?.digest===hash)vec.set(f.id,JSON.parse(old.vec))

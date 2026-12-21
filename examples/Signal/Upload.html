@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Signal · Upload policy</title>
+  <style>
+    body { max-width: 44rem; margin: 3rem auto; font: 16px/1.6 system-ui; color: #15203b; }
+    blockquote { padding: 1em; background: #e3f8fc; }
+    table { width: 100%; text-align: left; }
+    td, th { padding: .6rem; border-bottom: 1px solid #ddd; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Upload policy</h1>
+  <blockquote>The upload client retries a timed-out request at most 3 times, reusing the original idempotency key.</blockquote>
+  <h2 id="limits">Transfer limits</h2>
+  <table>
+    <tr><th>Setting</th><th>Value</th></tr>
+    <tr><td>Maximum attachment size</td><td>24 MiB</td></tr>
+    <tr><td>Parallel transfers per account</td><td>2</td></tr>
+  </table>
+  <h2>What the user sees</h2>
+  <p>Show a progress indicator while bytes are moving. Keep the cancel button available and announce completion to screen readers.</p>
+  <p>For a permanent error, preserve the draft and offer a link to the <a href="checks/Network.htm#offline">network checklist</a>.</p>
+</main>
+<footer>Signal / Engineering handbook</footer>
+</body>
+</html>

@@ -98,7 +98,8 @@ export async function route(state,chunks,sem,q,budget=1000){
  const ids=[...chosen.keys()]
  const body=report()
  const full=ids.map(id=>'--- '+id+' ---\n'+state.files.get(id).raw).join('\n\n')
- return {ids,body,before:tokens(full),after:tokens(body),budget,model:sem?'MiniLM + keywords':'keywords'}
+ const agent=ids.map(id=>'--- '+id+' ---\n'+(state.files.get(id).markdown??state.files.get(id).raw)).join('\n\n')
+ return {ids,body,agentTokens:tokens(agent),before:tokens(full),after:tokens(body),budget,model:sem?'MiniLM + keywords':'keywords'}
 }
 export function strength(history,now=Date.now()){
  const result=new Map()

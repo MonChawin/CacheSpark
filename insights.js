@@ -41,27 +41,7 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    title('ask','CONTEXT ROUTER')
    item('h2',tr('คัดข้อมูลตามโจทย์'))
    item('p',tr('ดึงข้อความต้นฉบับพร้อมที่มา ไม่เกิน 1,000 tokens · ประมวลผลในเครื่อง'))
-   const form=item('form',''),field=item('textarea','',form)
-   field.placeholder=tr('เช่น ถ่ายดาวกี่ภาพ เว้นกี่วินาที')
-   field.maxLength=300;field.required=true;field.minLength=2
-   const go=item('button',tr('คัดบริบท'),form);go.className='run'
-   const result=item('div','')
-   form.onsubmit=async e=>{
-     e.preventDefault()
-     go.disabled=true;result.textContent=tr('กำลังค้นหา…')
-     try{
-       const r=await post('/context',{q:field.value})
-       if(!r.body){result.textContent=tr('ไม่พบข้อมูล หรือดัชนีเพิ่งเปลี่ยน ลองอีกครั้ง');return}
-       result.replaceChildren()
-       item('h4',fmt(r.before)+' → '+fmt(r.after)+' tokens · '+pct(r.before,r.after),result)
-       item('p',tr('เทียบกับอ่านเต็ม')+' '+r.ids.length+' '+tr('ไฟล์ ·')+' '+r.model,result)
-       for(const id of r.ids)row(id,'',()=>choose(id),result)
-       const copy=item('button',tr('คัดลอกพร้อมแหล่งที่มา'),result)
-       copy.onclick=async()=>{await navigator.clipboard.writeText(r.body);copy.textContent=tr('คัดลอกแล้ว')}
-       item('pre',r.body,result)
-     }catch{result.textContent=tr('เชื่อมต่อไม่ได้')}finally{go.disabled=false}
-   }
-   field.focus()
+   contextForm(info,{item,post,choose,row}).focus()
  }
  function links(){
    title('ideas','SEMANTIC LINKS')
@@ -151,4 +131,27 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    if(side()==='ideas')links()
    if(side()==='cards')cards()
  }
+}
+export function contextForm(where,{item,post,choose,row},seed=''){
+   const form=item('form','',where),field=item('textarea','',form)
+   field.value=seed;field.placeholder=tr('เช่น ถ่ายดาวกี่ภาพ เว้นกี่วินาที')
+   field.maxLength=300;field.required=true;field.minLength=2
+   const go=item('button',tr('คัดบริบท'),form);go.className='run'
+   const result=item('div','',where)
+   form.onsubmit=async e=>{
+     e.preventDefault()
+     go.disabled=true;result.textContent=tr('กำลังค้นหา…')
+     try{
+       const r=await post('/context',{q:field.value})
+       if(!r.body){result.textContent=tr('ไม่พบข้อมูล หรือดัชนีเพิ่งเปลี่ยน ลองอีกครั้ง');return}
+       result.replaceChildren()
+       item('h4','Source '+fmt(r.before)+' → MD '+fmt(r.agentTokens)+' → MCP '+fmt(r.after)+' tokens · '+pct(r.before,r.after),result)
+       item('p',tr('เทียบกับอ่านเต็ม')+' '+r.ids.length+' '+tr('ไฟล์ ·')+' '+r.model,result)
+       for(const id of r.ids)row(id,'',()=>choose(id),result)
+       const copy=item('button',tr('คัดลอกพร้อมแหล่งที่มา'),result)
+       copy.onclick=async()=>{await navigator.clipboard.writeText(r.body);copy.textContent=tr('คัดลอกแล้ว')}
+       item('pre',r.body,result)
+     }catch{result.textContent=tr('เชื่อมต่อไม่ได้')}finally{go.disabled=false}
+   }
+   return field
 }

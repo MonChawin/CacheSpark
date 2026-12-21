@@ -1,3 +1,4 @@
+import {convert} from './document.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -87,6 +88,33 @@ async function test(){
  for(const kind of ['codex','grok'])assert(history.some(row=>row.kind===kind))
  await second.close()
  console.log('PASS: two concurrent MCP clients, independent permissions, both traces')
+ assert.deepEqual(convert('<base href="https://example.org/"><a href="cloud.md">Remote</a>').links,[])
+ assert.deepEqual(convert('<a href="field.md" hidden>Hidden</a>').links,[])
+ const html='<h1 onclick="bad()">Weather</h1><script>bad()</script><style>bad()</style><p hidden>bad()</p><form>bad()</form><img src="https://invalid.example/track"><p>Calibrate the hygrometer every 27 days using the reference instrument.</p><a href="cloud.md?track=bad">Cloud data</a><a href="cloud.md#top">Again</a><a href="https://invalid.example/weather.md">Remote</a><a href="secret.md">Excluded</a>'
+ write('run.html',html)
+ write('alone.htm','<p>Standalone note without any explicit internal links.</p>')
+ write('field.md','# Field guide\n[[weather]] [Report](run.html#weather)')
+ const run=await waitFor(g=>g.nodes.length===6&&g.edges.length===3)
+ assert(run.edges.some(([a,b])=>a==='run.html'&&b==='cloud.md'))
+ assert(run.edges.some(([a,b])=>a==='field.md'&&b==='run.html'))
+ assert(!run.edges.flat().includes('alone.htm'))
+ const doc=await (await post('/document',{id:'run.html'})).json()
+ assert.doesNotMatch(doc.html,/bad\(|<script|onclick|invalid.example/)
+ assert.doesNotMatch(doc.markdown,/bad\(|track=/)
+ assert.match(doc.markdown,/^# Weather/)
+ assert(doc.agent<doc.source)
+ const q='How often do we calibrate the hygrometer?'
+ const preview=await (await post('/context',{q})).json()
+ const answer=await client.callTool({name:'cachespark_recall',arguments:{question:q}})
+ assert.equal(answer.content[0].text,preview.body)
+ assert.match(preview.body,/27 days/)
+ assert.equal(fs.readFileSync(path.join(root,name,'run.html'),'utf8'),html)
+ assert(!fs.existsSync(path.join(root,name,'run.md')))
+ write('run.html','<h1>Updated</h1><a href="alone.htm">New link</a>')
+ await waitFor(g=>g.edges.some(([a,b])=>a==='run.html'&&b==='alone.htm')&&g.edges.length===3)
+ for(const id of ['run.html','alone.htm'])fs.unlinkSync(path.join(root,name,id))
+ await waitFor(g=>g.nodes.length===4&&g.edges.length===1)
+ console.log('PASS: live HTML create/update/delete, mixed links, orphan, safe reader, original preserved, preview equals stdio')
  await permit('write')
  const item=JSON.parse((await save()).content[0].text)
  assert(item.created)

@@ -27,7 +27,7 @@ export async function pick(create){
   'Add-Type -AssemblyName System.Windows.Forms',
   '[System.Windows.Forms.Application]::EnableVisualStyles()',
   '$dialog=New-Object System.Windows.Forms.FolderBrowserDialog',
-  '$dialog.Description="CacheSpark - '+(create?'Choose a parent folder for the new Brain':'Open folder as a Brain: index Markdown and create .cachespark')+'"',
+  '$dialog.Description="CacheSpark - '+(create?'Choose a parent folder for the new Brain':'Open folder as a Brain: index Markdown + HTML and create .cachespark')+'"',
   '$dialog.ShowNewFolderButton=$false',
   '$owner=New-Object System.Windows.Forms.Form',
   '$owner.TopMost=$true',

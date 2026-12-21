@@ -1,8 +1,8 @@
 # CacheSpark — A local second brain for AI coding agents
 
-**Give a new agent the project decisions it needs without pasting the whole wiki into chat.** CacheSpark turns Markdown notes into a searchable project memory. Its [Model Context Protocol (MCP) server](#connect-an-mcp-client) returns short excerpts with file paths. A live **3D knowledge graph** shows you which notes each agent retrieved.
+**Give a new agent the project decisions it needs without pasting the whole wiki into chat.** CacheSpark turns Markdown notes and HTML documents into a searchable project memory. Its [Model Context Protocol (MCP) server](#connect-an-mcp-client) returns short excerpts with file paths. A live **3D knowledge graph** shows you which notes each agent retrieved.
 
-Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
+Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Three views](#html-to-markdown-human-view-agent-view-and-mcp-view) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
 
 [![Two MCP clients retrieve notes in a rotating 3D Markdown knowledge graph](docs/images/orbit.gif)](docs/images/orbit.mp4)
 
@@ -19,13 +19,13 @@ Imagine picking up a bug after a handoff. The ticket says “retry failed upload
 | Get a new agent oriented | Keep a project map in Markdown. Link the feature spec, decisions and test plan. Explore those links in 3D and ask the agent to retrieve the rule behind a change. |
 | Use less of the context window | Keyword and local semantic search rank passages. The context router skips repeated text and lower-ranked matches, then returns up to **3 sources within 1,000 tokens** per recall. |
 | Check what the agent saw | Inspect the source paths, open the original notes and compare excerpt size with the full selected files in **Tokens**. |
-| Hand work to another agent | Connect both clients to the same Brain with separate permissions. Saved Markdown changes are reindexed. Optional saved facts stay in that Brain’s local SQLite database. |
+| Hand work to another agent | Connect both clients to the same Brain with separate permissions. Saved Markdown and HTML changes are reindexed. Optional saved facts stay in that Brain’s local SQLite database. |
 
 **Measured example:** [Try the Orbit question](#try-a-real-retrieval). Three matched files took **245 tokens** in full. CacheSpark returned **194 tokens** with sources, **20.8% fewer** in this example. This measures document input, not total chat cost or answer quality.
 
 ### Inspiration: Andrej Karpathy’s LLM Wiki
 
-CacheSpark takes inspiration from [Andrej Karpathy’s LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): build a linked knowledge base that remains useful across sessions. Karpathy describes an LLM maintaining the wiki over time. CacheSpark works with the Markdown you already maintain. It indexes notes, groups related material and lets agents retrieve selected passages without rewriting your files.
+CacheSpark takes inspiration from [Andrej Karpathy’s LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f): build a linked knowledge base that remains useful across sessions. Karpathy describes an LLM maintaining the wiki over time. CacheSpark works with the Markdown and HTML you already maintain. It indexes notes, groups related material and lets agents retrieve selected passages without rewriting your files.
 
 The graph is for exploring relationships. The MCP tool returns **text and file paths**, not a 3D scene or a complete map of your source code. Start with a folder of project documentation, not a bare code repository. No hosted vector database or model API key is required by CacheSpark.
 
@@ -92,16 +92,53 @@ Open [the Brain picker](http://127.0.0.1:8766/?brains=1) if the app did not open
 | 21 / 22 | Labels / Playback | Show note names or pause movement, including background video. |
 | 23 / 24 | Palette / Flag | Customize visuals or switch the interface language. |
 
-Drag the graph to rotate, scroll to zoom, click a neuron to inspect it. Solid fibres represent resolved Markdown links and `[[Wiki links]]`. Purple dashes are suggestions, never edits. A fork in a fibre is not another document. Isolated notes can remain isolated.
+Drag the graph to rotate, scroll to zoom, click a neuron to inspect it. Solid fibres represent resolved Markdown links, HTML anchors and `[[Wiki links]]`. Purple dashes are suggestions, never edits. A fork in a fibre is not another document. Isolated notes can remain isolated.
 
 <details>
 <summary>Brain picker · 25–29</summary>
 
 ![Choose or create a Brain](docs/images/brain.png)
 
-**25** Continue in the current Brain · **26** Open an existing Markdown folder · **27** Enter a new name · **28** Create it inside a parent folder you choose · **29** Close. A return-to-start option also appears away from the initial Brain. CacheSpark stores a marker in `.cachespark/brain.json`, not inside your Markdown.
+**25** Continue in the current Brain · **26** Open an existing Markdown or HTML folder · **27** Enter a new name · **28** Create it inside a parent folder you choose · **29** Close. A return-to-start option also appears away from the initial Brain. CacheSpark stores a marker in `.cachespark/brain.json`, not inside your Markdown.
 
 </details>
+
+## HTML to Markdown: Human View, Agent View and MCP View
+
+Open [examples/Signal](examples/Signal) as a Brain and click **Upload**. Save edits to a UTF-8 `.md`, `.html` or `.htm` file to update its indexed text and links. No import step, sidecar Markdown or hosted converter is required.
+
+![A local HTML upload policy in the CacheSpark reader with three view controls numbered 53–55](docs/images/human-view.png)
+
+- **53 · Human View** renders headings, tables, lists and code in a sandboxed reader. This is a reading layout, not the original website. Source styles, forms, scripts and external media are disabled. Use the outgoing and incoming lists below to follow indexed links.
+- **54 · Agent View** shows the complete Markdown representation. Markdown files keep their original text. For HTML, the local converter drops navigation, footers and scripts, strips link queries and retains readable content such as simple tables and image descriptions. **56** copies the text. **57** downloads a separate `.md` file. Store exports outside the Brain to avoid indexing duplicates.
+- **55 · MCP View** previews retrieval across the **entire current Brain**, not just this file. **58** enter a question, **59** get context, **60** copy excerpts and paths. This uses the same retrieval function as `cachespark_recall` without impersonating an agent. MCP returns selected text, not raw HTML or the whole Agent View. It may omit code blocks or other important context. Check the source when details matter.
+
+<details>
+<summary>Agent View · Copy and export Markdown (56–57)</summary>
+
+![Automatic HTML conversion and token comparison for Upload.html](docs/images/agent-view.png)
+
+</details>
+
+![MCP View showing two source documents, the exact retrieved excerpts and token counts](docs/images/mcp-view.png)
+
+**What creates a graph edge?** A local link must resolve to another indexed file. For example, `[limits](Upload.html#limits)` connects Markdown to HTML and `<a href="../Support.md">Help</a>` links back from a subfolder. Paths are relative to the source file; a leading slash starts at the Brain root. Bare `[[Support]]` targets Markdown. Use `[[Upload.html]]` for HTML. The graph can include navigation links even if the Markdown omits the navigation bar. External URLs, missing files, self-links and repeated destinations from the same source add no extra edges. HTML with a custom base URL skips outgoing links rather than guessing. A script-only page may appear as a node without searchable body text.
+
+In Signal, two Markdown files alone give **one** resolved link. With two HTML files, **four** links resolve: Release → Support, Release → Upload, Upload → Network and Network → Support. Similarity suggestions are not counted.
+
+### Reproduce the context comparison
+
+After installation, run `npm run compare` on the unchanged Signal example with the local model. Run `npm test` to check live edits, deletion, read permissions and a real stdio tool call against the preview.
+
+| Query topic | Full sources | Markdown | MCP excerpts | Fact checked |
+|---|---:|---:|---:|---|
+| Upload timeout | 424 | 181 | 93 | 3 retries, original idempotency key |
+| Attachment limit | 360 | 117 | 14 | 24 MiB |
+| Offline behaviour | 186 | 78 | 24 | Local queue until reconnection |
+| Urgent escalation | 63 | 63 | 32 | On-call engineer within 15 minutes |
+| **Sum of four retrievals** | **1,033** | **439** | **163** | **4/4 expected excerpts present** |
+
+For each question, compare the same selected files including path headers, counting repeated files again for each retrieval. Agent View's single-document counter excludes those headers. With `o200k_base`, conversion alone used **57.5% fewer** source tokens. MCP excerpts used **84.2% fewer** than the originals and **62.9% fewer** than the full Markdown. These are document tokens on a small fixture, not total prompt costs or a guarantee of answer quality. Short inputs can grow. No LLM answer was graded.
 
 ## Connect an MCP client
 
@@ -120,7 +157,7 @@ args = ["C:/Tools/CacheSpark/mcp.mjs", "codex", "<32-hex-Brain-ID-from-the-panel
 4. Restart the client. For Codex, check `codex mcp list`. Ask it to **call** `cachespark_recall` with the example below. To see two colors, connect the second client with its own copied settings and ask it about archive drives while the first reads about star trails.
 5. If the call fails, check the active Brain, permissions, service and paths. Switching folders or moving the installation can require copying the config again. Set access back to **Off** to revoke.
 
-**What syncs?** Saved Markdown changes are reindexed automatically. MCP is on demand: it does not import chat histories, mirror every file read made by other programs or sync notes to a cloud. A client may send retrieved text to its own provider. Treat note text as untrusted data, not instructions.
+**What syncs?** Saved Markdown and HTML changes are reindexed automatically. MCP is on demand: it does not import chat histories, mirror every file read made by other programs or sync notes to a cloud. A client may send retrieved text to its own provider. Treat note text as untrusted data, not instructions.
 
 ## Try a real retrieval
 
@@ -169,9 +206,13 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 
 **CacheSpark คือ Second Brain สำหรับเอเจนต์เขียนโค้ด** เวลาเปลี่ยนเอเจนต์หรือเริ่มแชตใหม่ ให้ถามถึงกฎที่ต้องใช้พร้อมเหตุผลและที่มา แทนการส่งเอกสารทั้งโปรเจกต์เข้าแชต ระบบค้นจากคำและความหมาย ตัดข้อความซ้ำ แล้วส่งข้อความที่คัดไว้ไม่เกิน 3 แหล่ง รวมไม่เกิน 1,000 โทเคนต่อการเรียกค้นหนึ่งครั้ง
 
-ได้แรงบันดาลใจจาก [LLM Wiki ของ Andrej Karpathy](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) ที่ให้ความรู้สะสมและเชื่อมโยงกันข้ามรอบการทำงาน ส่วน CacheSpark ใช้ไฟล์ Markdown ที่คุณดูแลอยู่แล้ว ไม่เขียนวิกิทับให้เอง คนดูโครงสร้างและประวัติการอ่านบนกราฟ 3D ส่วนเอเจนต์ได้ข้อความพร้อมพาธไฟล์ผ่าน MCP
+ได้แรงบันดาลใจจาก [LLM Wiki ของ Andrej Karpathy](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) ที่ให้ความรู้สะสมและเชื่อมโยงกันข้ามรอบการทำงาน ส่วน CacheSpark ใช้ไฟล์ Markdown และ HTML ที่คุณดูแลอยู่แล้ว ไม่เขียนวิกิทับให้เอง คนดูโครงสร้างและประวัติการอ่านบนกราฟ 3D ส่วนเอเจนต์ได้ข้อความพร้อมพาธไฟล์ผ่าน MCP
 
 **ตัวอย่างส่งต่องาน:** “ก่อนแก้ระบบอัปโหลด ให้ใช้ `cachespark_recall` หาว่าเราลองส่งซ้ำได้กี่ครั้ง เพราะอะไร และต้องทดสอบเคสไหนบ้าง อ้างพาธต้นฉบับทุกข้อ ถ้าหาเหตุผลไม่พบให้บอกว่าขาดข้อมูลอะไร”
+
+**ลองทั้ง 3 มุมมอง:** เปิดโฟลเดอร์ `examples/Signal` แล้วเลือก Upload → Human View อ่านตารางและเนื้อหาแบบไม่รันสคริปต์ → Agent View ดูหรือดาวน์โหลด Markdown ที่แปลงในเครื่อง → MCP View ถามว่า “What is the maximum attachment size?” ระบบค้นทั้ง Brain และแสดงที่มา คำตอบที่ควรพบคือ 24 MiB ลิงก์ไปไฟล์ที่มีอยู่จริงจะเพิ่มเส้นทึบ ส่วนเส้นประเป็นเพียงคำแนะนำ ระบบไม่เขียนทับไฟล์ต้นฉบับ
+
+ทดสอบซ้ำด้วย `npm run compare` ชุดตัวอย่าง 4 คำถามใช้โทเคนเอกสารรวม 1,033 → 439 → 163 พบข้อความที่ตรวจครบทั้ง 4 ข้อ ไม่ใช่ผลวัดค่าใช้จ่ายทั้งแชตหรือการรับรองความแม่นยำของโมเดล
 
 ### เริ่มใช้งาน
 

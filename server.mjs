@@ -1,7 +1,8 @@
+import {documentPath,reader} from './document.mjs'
 import http from 'node:http'
 import {solve} from './physics.mjs'
 import {semanticIndex} from './semantics.mjs'
-import {route,prepare,consolidate,strength} from './memory.mjs'
+import {tokens,route,prepare,consolidate,strength} from './memory.mjs'
 import {measure} from './benchmark.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -183,8 +184,12 @@ const server=http.createServer(async(req,res)=>{
     return json(result)
   }
   if(url==='/search'&&typeof q==='string')return json(search(state,q.slice(0,100)))
-  if(url==='/note'&&state.files.has(id)){
+  if((url==='/note'||(url==='/document'&&!local))&&state.files.has(id)){
     if(log){record('open',id);publish('timeline',history());publish('weights',weights())}
+    if(url==='/document'){
+      const f=state.files.get(id),markdown=f.markdown??f.raw
+      return json({html:reader(f),markdown,source:tokens(f.raw),agent:tokens(markdown)})
+    }
     return json(id.startsWith('.memory/')?state.files.get(id).lines:state.files.get(id).lines.slice(0,5).map(x=>x.slice(0,220)))
   }
   fail()
@@ -194,7 +199,7 @@ function observe(){
  const scope=state.scope
  watcher=watch(base,{ignoreInitial:true,followSymlinks:false,ignored:(s,stat)=>{
    const rel=path.relative(base,s).replaceAll('\\','/')
-   return !!rel&&(!allowed(rel,scope)||(stat?.isDirectory()&&!allowed(rel+'/check.md',scope))||(stat?.isFile()&&!/\.md$/i.test(rel)))
+   return !!rel&&(!allowed(rel,scope)||(stat?.isDirectory()&&!allowed(rel+'/check.md',scope))||(stat?.isFile()&&!documentPath(rel)))
  }}).on('all',()=>{clearTimeout(timer);timer=setTimeout(update,180)}).on('error',()=>console.warn('watch fallback'))
 }
 let chooseFolder=pick

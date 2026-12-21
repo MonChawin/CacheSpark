@@ -1,3 +1,4 @@
+import {convert,documentPath} from './document.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 const p=path.posix
@@ -11,14 +12,18 @@ export function allowed(id,scope={}){
   return true
 }
 export const key=s=>s.normalize('NFC').toLowerCase()
+function target(raw,wiki=false){
+ let v=raw.trim().split(/[?#]/)[0]
+ try{v=decodeURIComponent(v).replaceAll('\\','/')}catch{return null}
+ if(!v||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(v)||(!wiki&&!documentPath(v)))return null
+ return [documentPath(v)?v:v+'.md',wiki]
+}
 function extract(text){
  const clean=text.replace(/^(?:\x60{3,}|~~~)[^\n]*\n[\s\S]*?^(?:\x60{3,}|~~~).*$/gm,'').replace(/<!--[\s\S]*?-->|[\x60][^\x60\n]*[\x60]/g,'')
  const targets=[]
  for(const m of clean.matchAll(/\[\[([^\]\n|#]+)(?:[|#][^\]\n]*)?\]\]|\]\(\s*(?:<([^>]+)>|((?:[^()\n]|\([^()\n]*\))+))\s*\)/g)){
-   let v=(m[1]||m[2]||m[3]).trim().split('#')[0].replace(/\s+["'].*["']$/,'')
-   try{ v=decodeURIComponent(v) }catch{continue}
-   if(!v||/^(?:[a-z]+:|\/\/)/i.test(v)||(!m[1]&&!/\.md$/i.test(v)))continue
-   targets.push([v.replaceAll('\\','/').replace(/\.md$/i,'')+'.md',!!m[1]])
+   const entry=target((m[1]||m[2]||m[3]).trim().replace(/\s+["'].*["']$/,''),!!m[1])
+   if(entry)targets.push(entry)
  }
  return {targets,heading:clean.match(/^#\s+(.+)$/m)?.[1].trim().slice(0,90),lines:clean.replace(/\[([^\]]+)\]\([^\n)]*\)/g,'$1').split(/\r?\n/).map(x=>x.trim().replace(/^[#> *-]+/,'')).filter(x=>x.length>3&&!/bearer |password|access.token|api.key|secret|sk-|https?:\/\/\S+\?|[A-Za-z0-9_+=\/-]{64,}|รหัสผ่าน/i.test(x))}
 }
@@ -32,7 +37,7 @@ export function scan(old=new Map(),base=initial){
      const id=rel?rel+'/'+f.name:f.name
      if(!allowed(id,scope)||f.isSymbolicLink())continue
      if(f.isDirectory()){if(allowed(id+"/check.md",scope))visit(id);continue}
-     if(!f.isFile()||!id.toLowerCase().endsWith('.md'))continue
+     if(!f.isFile()||!documentPath(id))continue
      try{
        const file=path.join(base,id),s=fs.lstatSync(file)
        if(!s.isFile()||s.size>3*1024**2)continue
@@ -40,7 +45,11 @@ export function scan(old=new Map(),base=initial){
        let item=old.get(id)
        if(item?.rev!==rev){
          const raw=fs.readFileSync(file,'utf8')
-         item={id,rev,ino:s.ino,time:s.mtimeMs,raw,...extract(raw)}
+         if(raw.includes('\0'))continue
+         const html=/\.html?$/i.test(id),converted=html?convert(raw):null
+         const markdown=converted?.markdown??raw,parsed=extract(markdown)
+         if(html)parsed.targets=converted.links.map(v=>target(v)).filter(Boolean)
+         item={id,rev,ino:s.ino,time:s.mtimeMs,raw,html,markdown,...parsed}
        }
        files.set(id,item);ids.set(key(id),id)
        const name=key(f.name)
@@ -53,14 +62,14 @@ export function scan(old=new Map(),base=initial){
  const nodes=[],edges=[],blocked=new Set()
  for(const {id,time,targets,heading} of files.values()){
     const group=id.includes('/')?id.split('/')[0]:'โฟลเดอร์หลัก'
-    const stem=p.basename(id).slice(0,-3)
+    const stem=files.has(id.slice(0,-p.extname(id).length)+'.md')&&!/\.md$/i.test(id)?p.basename(id):p.parse(id).name
     const name=(names.get(key(p.basename(id))).length>1?p.basename(p.dirname(id))+' / ':'')+stem
     nodes.push({id,name,group,time,heading:heading||stem})
     const out=new Set()
     for(const [v,wiki] of targets){
       const absolute=ids.get(key(p.normalize(v.replace(/^\//,''))))
       const relative=ids.get(key(p.join(p.dirname(id),v)))
-      // Relative Markdown paths are never silently retried against the Brain root.
+      // Relative document paths are never silently retried against the Brain root.
       let dest=wiki?(absolute||relative):v.startsWith('/')?absolute:relative
       if(!wiki&&!dest&&absolute)blocked.add(id+' → '+v)
       if(!dest&&wiki){

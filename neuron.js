@@ -161,12 +161,13 @@ function local(g,root,others){
  const r=seed(root.id),center=V(-.38,.12,.15)
  root.p=center;root.size=.265;root.light=1.36;root.root=true;view=[root]
  g.cell(root,true)
- const sectors=Math.min(9,Math.ceil(Math.sqrt(others.length)*1.52))
+ const sectors=Math.min(others.length,9,Math.ceil(Math.sqrt(others.length)*1.52))
  const order=[0,4,7,2,5,1,8,3,6].filter(i=>i<sectors)
  const count=Math.min(34,others.length)
  const groups=Array.from({length:sectors},()=>[])
  others.slice(0,count).sort((a,b)=>a.id.localeCompare(b.id)).forEach((n,i)=>groups[Math.floor(i*sectors/count)].push(n))
  function fork(p,items,dir,thick,k,prefix){
+   if(!items.length)return
    if(items.length===1){
      const n=items[0]
      const {path}=g.branch(p,n.p,dir,thick,.006,k,r,ice)

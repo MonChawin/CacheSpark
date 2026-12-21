@@ -27,7 +27,7 @@ const strings=new Map(`ค้นหาโน้ตใน Brain นี้|Search 
 ใช้ Brain นี้ต่อ →|Continue here →|继续使用 →|このまま使う →|계속 사용 →|Continuar aquí →
 กลับไปที่ Brain เริ่มต้น|Return to the initial Brain|返回初始 Brain|最初の Brain に戻る|첫 Brain으로 돌아가기|Volver al Brain inicial
 เปิด Brain จากโฟลเดอร์|Open a folder as a Brain|打开本地文件夹|フォルダーから開く|폴더에서 열기|Abrir una carpeta como Brain
-เลือกโฟลเดอร์ที่เก็บไฟล์ Markdown (.md) ในเครื่อง|Choose a local folder containing Markdown (.md) files|选择包含 Markdown (.md) 的本地文件夹|Markdown (.md) が入ったフォルダーを選択|Markdown (.md) 파일이 있는 로컬 폴더 선택|Selecciona una carpeta local con archivos Markdown (.md)
+เลือกโฟลเดอร์ที่เก็บไฟล์ Markdown / HTML (.md, .html, .htm) ในเครื่อง|Choose a local folder containing Markdown / HTML (.md, .html, .htm) files|选择包含 Markdown / HTML (.md, .html, .htm) 的本地文件夹|Markdown / HTML (.md, .html, .htm) が入ったフォルダーを選択|Markdown / HTML (.md, .html, .htm) 파일이 있는 로컬 폴더 선택|Selecciona una carpeta local con archivos Markdown / HTML (.md, .html, .htm)
 ชื่อ Brain ใหม่|New Brain name|新 Brain 名称|新しい Brain の名前|새 Brain 이름|Nombre del Brain
 สร้าง Brain|Create Brain|新建 Brain|作成|만들기|Crear Brain
 ประมวลผลในเครื่องและเก็บการตั้งค่าไว้ใน .cachespark โดยไม่แก้ไขโน้ตของคุณ|Local processing. Settings go in .cachespark. Notes stay unchanged.|本地处理。设置保存在 .cachespark，不改变笔记。|ローカル処理。設定は .cachespark に保存し、ノートは変更しません。|로컬 처리. 설정은 .cachespark에 저장하며 노트는 수정하지 않습니다.|Procesamiento local. Los ajustes se guardan en .cachespark sin modificar tus notas.
@@ -75,7 +75,7 @@ Brain ปัจจุบัน ·|Current Brain ·|当前 Brain ·|現在の Bra
 ยกเลิกแล้ว|Cancelled|已取消|キャンセル|취소됨|Cancelado
 เปิดไม่ได้ โปรดตรวจชื่อซ้ำและสิทธิ์ของโฟลเดอร์|Check for a duplicate name or missing folder permissions|请检查重名和文件夹权限|名前の重複と権限を確認してください|이름 중복 및 권한을 확인하세요|Revisa si hay nombres repetidos o faltan permisos
 เชื่อมต่อบริการไม่ได้|Service unavailable|服务不可用|接続できません|서비스 연결 실패|Servicio no disponible
-ยังไม่มีโน้ต · เพิ่มไฟล์ .md ในโฟลเดอร์นี้|No notes yet · Add .md files to this folder|暂无笔记 · 请添加 .md 文件|ノートなし · .md ファイルを追加|노트 없음 · .md 파일 추가|Añade archivos .md a esta carpeta
+ยังไม่มีโน้ต · เพิ่มไฟล์ .md / .html / .htm ในโฟลเดอร์นี้|No notes yet · Add .md / .html / .htm files to this folder|暂无笔记 · 请添加 .md / .html / .htm 文件|ノートなし · .md / .html / .htm ファイルを追加|노트 없음 · .md / .html / .htm 파일 추가|Añade archivos .md / .html / .htm a esta carpeta
 กำลังเชื่อมใหม่|Reconnecting|重新连接|再接続中|재연결 중|Reconectando
 ไม่พบโน้ตที่ตรงกัน|No matching notes|没有匹配的笔记|一致なし|검색 결과 없음|Sin resultados
 คอนเท็กซ์ที่ส่งให้ AI|Context sent to AI|发送给 AI 的上下文|AI に送る文脈|AI에 보낸 문맥|Contexto enviado a la IA
@@ -146,6 +146,10 @@ MiniLM · เทียบชื่อและเนื้อหาช่วง�
 ใช้ในเครื่องนี้เท่านั้น · สูงสุด 100 MB|Local only · 100 MB max|仅本地 · 最大 100 MB|ローカルのみ · 最大 100 MB|로컬 전용 · 최대 100 MB|Solo local · Máx. 100 MB
 สีตามหมวด|Folder colors|文件夹颜色|フォルダーの色|폴더 색상|Colores de carpetas
 ตั้งค่าสี|Graph colors|图谱颜色|グラフの色|그래프 색상|Colores del grafo
+คัดลอก|Copy|复制|コピー|복사|Copiar
+โหมดอ่าน · ปิดสคริปต์และสื่อภายนอก|Reader · Scripts and external media disabled|阅读模式 · 已禁用脚本与外部媒体|閲覧用 · スクリプトと外部メディアは無効|읽기 모드 · 스크립트 및 외부 미디어 차단|Lectura · Sin scripts ni contenido externo
+ไม่พบข้อความในไฟล์|No readable text|没有可读文本|テキストなし|읽을 텍스트 없음|Sin texto legible
+ค้นทั้ง Brain · ตัวอย่างผลลัพธ์ของ cachespark_recall|Search the entire Brain · Preview cachespark_recall|搜索整个 Brain · 预览 cachespark_recall|Brain 全体を検索 · cachespark_recall プレビュー|전체 Brain 검색 · cachespark_recall 미리보기|Buscar en todo el Brain · Vista previa de cachespark_recall
 เปิดเลือกภาษา|Choose language|选择语言|言語を選択|언어 선택|Elegir idioma`.split('\n').map(line=>{
  const words=line.split('|')
  return [words[0],words[column]]
