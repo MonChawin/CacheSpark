@@ -10,7 +10,7 @@ import path from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {watch} from 'chokidar'
 import {scan,search,allowed} from './indexer.mjs'
-import {initBrain,pick} from './brain.mjs'
+import {initBrain,pick,promptHook} from './brain.mjs'
 import {home,initial,empty,save,port,secret} from './settings.mjs'
 import {organize,combine,addNotes,initNotes,remember} from './organize.mjs'
 const dir=import.meta.dirname,host='127.0.0.1:'+port
@@ -120,7 +120,9 @@ const server=http.createServer(async(req,res)=>{
   const {q,id,log,agent,key,action,name,level,text,source}=JSON.parse(raw)
   if(key!==brainKey)return fail(409)
   if(url==='/routing'&&!local&&agents.includes(agent)){
-    return json({runtime:process.execPath,script:path.join(dir,'auto.mjs'),server:path.join(dir,'mcp.mjs'),key:brainKey})
+    const runtime=process.execPath,script=path.join(dir,'auto.mjs')
+    return json({runtime,script,server:path.join(dir,'mcp.mjs'),key:brainKey,
+      hook:agent==='codex'?promptHook(runtime,script,brainKey):undefined})
   }
   if(url==='/client'&&!local&&agents.includes(agent)){
     return json({mcpServers:{['cachespark-'+agent]:{command:process.execPath,args:[path.join(dir,'mcp.mjs'),agent,brainKey]}}})

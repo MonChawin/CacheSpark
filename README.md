@@ -66,6 +66,9 @@ The model command downloads and verifies four pinned [multilingual MiniLM](https
 
 Open [the Brain picker](http://127.0.0.1:8766/?brains=1) if the app did not open. A **Brain** is one folder with separate notes, agent permissions and local memories. Select **Brain → Open a folder as a Brain → examples/Orbit** from the cloned project. Choose the folder itself, not its parent.
 
+> [!IMPORTANT]
+> **Want automatic retrieval in Codex?** Connecting MCP alone does not start AUTO. Follow [Auto Context Routing](#auto-context-routing), review the generated command in `/hooks` and trust only the CacheSpark entry on your computer. Ordinary manual retrieval does not need a hook.
+
 **Desktop build:** Run `npm run desktop` with Windows .NET Framework 4.8 and Edge WebView2 Runtime installed. The build fetches the pinned WebView2 SDK. Keep `dist/CacheSpark` together and open `CacheSpark.exe`. To rebuild the icon from `cachespark.svg`, use `npm run icon` first.
 
 **Service lifecycle:** Closing a window leaves the service running for agents. For a foreground session use `node server.mjs` **instead of** `npm start`, visit [localhost](http://127.0.0.1:8766/) and press Ctrl+C in that terminal to stop. Only run one service per port. All windows on that service share the active Brain. The app remembers the last folder. For isolated testing use distinct `CACHESPARK_DATA` and `CACHESPARK_PORT` values; `CACHESPARK_ROOT` sets the initial absolute folder. Give test clients the same environment.
@@ -170,6 +173,12 @@ Want a coding agent to look up a decision **before** reading a project wiki? Ope
 
 The hook ignores other Brains, very short prompts, some greetings and obvious credential patterns. Start a prompt with `skip recall` to skip the hook. It uses up to 300 characters of the normalized question; these filters are not secret detection guarantees. When no match is found or the service is unavailable, it adds no text. Keep CacheSpark running. An excerpt may still be sent to your model provider. Never put secrets into a query. Auto retrieval adds context and can cost more than asking a question without documents.
 
+### Verify AUTO after setup or upgrade
+
+- In **MCP → Codex → Auto Context Routing**, generate the snippets for this installation. Keep the Brain open. On Windows with PowerShell, the hook command starts with `&` followed by the quoted runtime and script paths. If an older snippet starts with a quoted path alone, replace only that CacheSpark entry with the regenerated one.
+- Run `codex` inside the project and enter `/hooks`. Inspect the **UserPromptSubmit** entry pointing to your installation's **auto.mjs** and ending in **--hook**. Choose **Trust** only after verifying the command. Trust is local; pending or changed hooks require review. Do not copy another user's approval or disable hook checks.
+- Start a fresh Codex session and ask something specific about an indexed note. In the Signal example, try “What is the maximum attachment size?” Check **Activity → ⚡ AUTO** for a matching path. **◆ MCP** alone confirms tool use, not automatic retrieval. A prompt without a match produces no AUTO trace.
+
 ### Token dashboard and read traces
 
 ![Signal demo showing agent-specific token counts, local calendar day and separate full-file reads](docs/images/routing.png)
@@ -245,6 +254,8 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 ### ค้นบริบทก่อนอ่านไฟล์เต็ม
 
 เลือก MCP → Auto Context Routing ใต้ชื่อเอเจนต์ คัดลอกเฉพาะส่วนที่ต้องใช้ไปผสานกับค่าของโปรเจกต์ สำหรับ Codex ให้ตรวจและยืนยันรายการใน `/hooks` ก่อนใช้ ส่วนโปรแกรมที่เรียกคำสั่งในเครื่องได้ ให้เพิ่มกฎเรียก MCP ผ่านตัวช่วยก่อนอ่านโน้ต กฎนี้ต้องอาศัยเอเจนต์ทำตาม ไม่ได้ดักทุกการอ่านไฟล์ในเครื่อง
+
+**เปิด AUTO บน Windows:** เชื่อม MCP อย่างเดียวยังไม่เปิด AUTO ให้ตรวจคำสั่ง PowerShell ที่สร้างใหม่ว่าขึ้นต้นด้วย `&` ถ้าเคยใช้รุ่นเก่าให้เปลี่ยนเฉพาะรายการ CacheSpark ใน `.codex/hooks.json` เปิด Codex CLI ในโฟลเดอร์โปรเจกต์ พิมพ์ `/hooks` ตรวจรายการ `UserPromptSubmit` ที่เรียก `auto.mjs` และลงท้าย `--hook` แล้วกด Trust เฉพาะรายการนั้น เริ่มเซสชันใหม่ ลองถามเรื่องที่มีใน Brain แล้วดูประวัติว่าขึ้น ⚡ AUTO ต้องตรวจใหม่หากคำสั่งเปลี่ยน ไม่ต้องทำขั้นตอนนี้หากเรียก MCP เอง
 
 เปิด Tokens เพื่อตรวจยอดสะสมและแยกรายวัน ⚡ คือคัดให้อัตโนมัติ ◆ คือเรียกค้น ▤ คืออ่านเต็มผ่านตัวช่วย ◇ คือประวัติที่ไม่ทราบประเภท การเปิดไฟล์โดยตรงจะไม่ถูกนับ เปอร์เซ็นต์เป็นการเทียบโทเคนเอกสารเท่านั้น ไม่ใช่ค่าใช้จ่ายทั้งหมด
 

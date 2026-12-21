@@ -38,3 +38,11 @@ export async function pick(create){
  const {stdout}=await promisify(execFile)(exe,['-NoProfile','-STA','-NonInteractive','-Command',command],{windowsHide:true,timeout:180000})
  return Buffer.from(stdout.trim(),'base64').toString('utf8')
 }
+
+// Codex runs the Windows hook in PowerShell, where a quoted path needs &.
+export function promptHook(runtime,script,key,windows=process.platform==='win32'){
+ if(!/^[0-9a-f]{32}$/.test(key))throw Error('Invalid Brain key')
+ const quote=s=>windows?"'"+s.replaceAll('\\','/').replaceAll("'","''")+"'":"'"+s.replaceAll("'","'\\''")+"'"
+ const command=(windows?'& ':'')+quote(runtime)+' '+quote(script)+' codex '+key+' --hook'
+ return {hooks:{UserPromptSubmit:[{hooks:[{type:'command',command,timeout:10}]}]}}
+}

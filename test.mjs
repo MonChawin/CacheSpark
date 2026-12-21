@@ -13,6 +13,7 @@ process.env.CACHESPARK_DATA=path.join(root,'settings')
 process.env.CACHESPARK_PORT='18966'
 delete process.env.CACHESPARK_ROOT
 delete process.env.ATLAS_ROOT
+const {promptHook}=await import('./brain.mjs')
 const {start}=await import('./server.mjs')
 const {origin,secret}=await import('./settings.mjs')
 const server=start(()=>root)
@@ -49,6 +50,13 @@ async function test(){
  assert.equal(active.brainKey,active.vaultKey)
  assert(fs.existsSync(path.join(root,name,'.cachespark','brain.json')))
  key=active.brainKey
+ const setup=await (await post('/routing',{agent:'codex'})).json()
+ assert.deepEqual(setup.hook,promptHook(setup.runtime,setup.script,key))
+ const sample=promptHook("D:\\Node Tools\\node.exe","D:\\Ada's folder\\auto.mjs",key,true)
+ assert.equal(sample.hooks.UserPromptSubmit[0].hooks[0].command,
+   "& 'D:/Node Tools/node.exe' 'D:/Ada''s folder/auto.mjs' codex "+key+" --hook")
+ assert.equal((await (await post('/routing',{agent:'grok'})).json()).hook,undefined)
+ console.log('PASS: scoped Codex hook template and PowerShell quoting')
  const write=(file,body)=>fs.writeFileSync(path.join(root,name,file),body)
  const note='# Cloud cover\nRainfall is measured by a rain gauge in millimetres at the weather station.'
  write('cloud.md',note);write('copy.md',note)
