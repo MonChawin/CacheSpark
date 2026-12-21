@@ -1,4 +1,5 @@
 import {tr} from './locale.js'
+import {shortName,connectors} from './identity.js'
 const fmt=n=>Number(n||0).toLocaleString('en-US')
 const pct=(a,b)=>a?((1-b/a)*100).toFixed(1)+'%':'–'
 export function install({$,data,side,show,choose,post,row,item,brain,info,overview}){
@@ -6,6 +7,7 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
  const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0)
  function stats(){
    const scroll=side()==='stats'?info.parentElement.scrollTop:0
+   const old=info.querySelector('.modelFilter'),focused=old&&document.activeElement===old
    const expanded=new Set([...info.querySelectorAll('details[open] summary')].map(el=>el.textContent))
    title('stats','TOKEN DASHBOARD')
    const {stats:rows,totals,blocked,mode}=data()
@@ -29,13 +31,41 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    if(totals.agents){
      item('p',tr('⚡ อัตโนมัติ · ◆ คัดย่อ · ▤ เต็มไฟล์ · ◇ ไม่ทราบ'))
      chart(totals.original,totals.routed,tr('สะสม · เฉพาะการคัดย่อของเอเจนต์'))
-     const agents=(v,parent=info)=>{for(const k of ['codex','grok'])showCounts(k==='codex'?'Codex':'Grok',v[k],parent)}
+     const agents=(v,parent=info)=>{for(const [k,label] of Object.entries(connectors))if(v[k])showCounts(label,v[k],parent)}
+     item('h4',tr('แยกตามโมเดล'))
+     const filter=item('input','');filter.type='search';filter.placeholder=tr('ค้นหาโมเดล');filter.className='modelFilter'
+     filter.value=old?.value||''
+     if(focused)filter.focus({preventScroll:true})
+     const models=item('div','')
+     const programs=new Map()
+     for(const t of totals.traces||[]){
+       if(!programs.has(t.model))programs.set(t.model,new Set())
+       programs.get(t.model).add(t.program)
+     }
+     function renderModels(){
+       const q=filter.value.trim().toLowerCase()
+       models.replaceChildren()
+       for(const v of totals.models||[]){
+         if(!v.model.toLowerCase().includes(q)&&!shortName(v.model).toLowerCase().includes(q))continue
+         showCounts(shortName(v.model),v,models)
+         const card=models.lastElementChild
+         card.title=v.model
+         item('small',[...programs.get(v.model)].join(' · '),card)
+       }
+       if(!models.childElementCount)item('p',tr('ไม่พบข้อมูล'),models)
+     }
+     filter.oninput=renderModels;renderModels()
+     item('h4',tr('โปรแกรมและโมเดล'))
+     const traces=item('details','')
+     item('summary',tr('แยกตามโปรแกรม'),traces)
+     for(const v of totals.traces||[])showCounts(v.program+' / '+(v.model?shortName(v.model):'—'),v,traces)
+     item('h4','MCP / LOCAL')
      agents(totals.agents)
      item('p',tr('นับเฉพาะการอ่านผ่าน CacheSpark · ไม่รวมพรีวิวและชุดทดสอบ'))
      item('h4',tr('รายวัน · เวลาท้องถิ่น'))
      for(const day of totals.days){
        const box=item('details','')
-       const saved=day.codex.original+day.grok.original-day.codex.routed-day.grok.routed
+       const saved=Object.keys(connectors).reduce((n,k)=>n+(day[k]?day[k].original-day[k].routed:0),0)
        item('summary',day.day+' · Δ '+fmt(saved)+' tokens',box)
        agents(day,box)
      }
@@ -69,6 +99,57 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    item('p',tr('ดึงข้อความต้นฉบับพร้อมที่มา ไม่เกิน 1,000 tokens · ประมวลผลในเครื่อง'))
    contextForm(info,{item,post,choose,row}).focus()
  }
+ async function localAsk(){
+   const g=data()
+   if(!g)return
+   title('magnitude','MAGNITUDE  /  LOCAL')
+   item('h2',tr('ถามโมเดลในเครื่อง'))
+   item('p',tr('ส่งคำถามและข้อความที่คัดจาก Brain นี้ไปยัง Magnitude ในเครื่องเมื่อกดถามเท่านั้น'))
+   const target=item('div','')
+   const load=item('button',tr('รีเฟรชโมเดล'))
+   load.onclick=localAsk
+   const ready=g.permissions.magnitude==='read'
+   if(!ready){
+     const link=item('button',tr('เปิดสิทธิ์อ่านใน MCP'))
+     link.className='run';link.onclick=access
+   }
+   const r=await post('/magnitude',{action:'list'}).catch(()=>null)
+   if(!target.isConnected||g.brainKey!==data().brainKey)return
+   if(!r?.models?.length){item('p',tr('เชื่อมต่อไม่ได้'),target);return}
+   document.dispatchEvent(new CustomEvent('magnitude-models',{detail:r.models}))
+   const field=item('select','',target);field.setAttribute('aria-label','Magnitude')
+   for(const m of r.models){
+     const opt=item('option',(m.ready?'● ':'○ ')+m.name+' · '+m.id,field)
+     opt.value=m.id;opt.disabled=!m.ready
+   }
+   field.value=r.models.find(m=>m.ready)?.id||''
+   if(!field.value){item('p',tr('โหลดโมเดลใน Magnitude แล้วรีเฟรช'),target);return}
+   if(!ready)return
+   const form=item('form','',target),q=item('textarea','',form)
+   q.placeholder=tr('ถามโมเดลในเครื่อง');q.required=true;q.maxLength=300;q.minLength=2
+   const go=item('button',tr('ถามโมเดลในเครื่อง'),form);go.className='run'
+   const result=item('div','',target)
+   form.onsubmit=async e=>{
+     e.preventDefault()
+     if(go.disabled||g.brainKey!==data().brainKey||!field.value)return
+     go.disabled=field.disabled=true
+     result.textContent=tr('กำลังค้นหา…')
+     try{
+       const response=await post('/magnitude',{action:'ask',model:field.value,q:q.value.trim()})
+       if(!result.isConnected||g.brainKey!==data().brainKey)return
+       result.replaceChildren()
+       if(response.error||!response.answer){
+         item('p',tr(response.error==='busy'?'เครื่องไม่ว่างหรือยืนยันสถานะไม่ได้ · ไม่ส่งงาน':response.error==='changed'?'โหลดโมเดลใน Magnitude แล้วรีเฟรช':response.error?'เชื่อมต่อไม่ได้':'ไม่พบข้อมูล'),result)
+         return
+       }
+       item('pre',response.answer,result)
+       item('small',fmt(response.before)+' → '+fmt(response.after)+' tokens',result)
+       for(const id of response.ids)row(id,'',()=>choose(id),result)
+     }catch{result.textContent=tr('เชื่อมต่อไม่ได้')}
+     finally{go.disabled=field.disabled=false}
+   }
+ }
+ $('#localAsk').onclick=localAsk
  function links(){
    title('ideas','SEMANTIC LINKS')
    const {suggestions,mode}=data()
@@ -144,10 +225,11 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
      }
    }
    draw().catch(()=>{})
-   for(const agent of ['codex','grok']){
-     item('h4',agent==='codex'?'Codex':'Grok')
+   for(const agent of ['magnitude','codex','grok']){
+     item('h4',connectors[agent])
      const field=item('select','');field.setAttribute('aria-label',agent)
      for(const [value,label] of [['off',tr('ไม่อนุญาต')],['read',tr('ค้นและอ่านบริบท')],['write',tr('อ่านและบันทึกความจำเพิ่ม')]])item('option',label,field).value=value
+     if(agent==='magnitude')field.querySelector('[value=write]').remove()
      field.value=g.permissions[agent]||'off'
      field.onchange=async()=>{
        field.disabled=true
@@ -159,6 +241,10 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
          if(agent==='codex')await draw()
        }catch{field.value=g.permissions[agent]||'off';item('p',tr('บันทึกสิทธิ์ไม่สำเร็จ'))}
        finally{field.disabled=false}
+     }
+     if(agent==='magnitude'){
+       const open=item('button',tr('ถามโมเดลในเครื่อง'));open.onclick=localAsk
+       continue
      }
      const setup=item('details','')
      item('summary','⚡ Auto Context Routing',setup)

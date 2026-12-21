@@ -1,5 +1,7 @@
 import {sessionFolder,identify,review,projects,background,connected,link,disconnect} from './projects.mjs'
-import {upgrade,usage} from './usage.mjs'
+import {upgrade,usage,saveRoute} from './usage.mjs'
+import {identity,connectors} from './identity.js'
+import {discover,complete} from './magnitude.mjs'
 import {documentPath,reader} from './document.mjs'
 import http from 'node:http'
 import {solve} from './physics.mjs'
@@ -17,7 +19,8 @@ import {organize,combine,addNotes,initNotes,remember} from './organize.mjs'
 const dir=import.meta.dirname,host='127.0.0.1:'+port
 const first=fs.existsSync(initial)&&fs.statSync(initial).isDirectory()?initial:empty
 let {base,brain,brainKey}=initBrain(first),watcher,picking=false,topics=[]
-const agents=['codex','grok']
+const agents=Object.keys(connectors)
+let localJob=null
 function permissions(){
  return Object.fromEntries(db.prepare('SELECT * FROM permissions').all().map(r=>[r.agent,r.level]))
 }
@@ -32,7 +35,7 @@ function openDatabase(){
  initNotes(db)
 db.exec('CREATE TABLE IF NOT EXISTS activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, kind TEXT, id TEXT, prev TEXT)')
 upgrade(db)
-insert=db.prepare('INSERT INTO activity(ts,kind,id,prev,source) VALUES(?,?,?,?,?)')
+insert=db.prepare('INSERT INTO activity(ts,kind,id,prev,source,model,program) VALUES(?,?,?,?,?,?,?)')
 }
 openDatabase()
 function history(){return db.prepare('SELECT * FROM activity ORDER BY seq DESC LIMIT 60').all()}
@@ -63,8 +66,8 @@ async function rebuild(){
  publish('intelligence',intelligence())
 }
 const clients=new Set()
-function record(kind,id,prev='',source='local'){
-  insert.run(Date.now(),kind,id,prev,source)
+function record(kind,id,prev='',source='local',who={}){
+  insert.run(Date.now(),kind,id,prev,source,who.model||'',who.program||'')
   db.exec('DELETE FROM activity WHERE seq <= (SELECT MAX(seq)-300 FROM activity)')
 }
 function snapshot(){return {...intelligence(),weights:weights(),brain,vault:brain,brainKey,positions:state.positions,welcome:base===empty,home:base===first,nodes:state.nodes,edges:state.edges,history:history()}}
@@ -87,6 +90,7 @@ function update(){
  publish('graph',{...snapshot(),changes})
 }
 const staticFiles={'/locale.js':'locale.js','/appearance.js':'appearance.js','/':'index.html','/cachespark.svg':'cachespark.svg','/favicon.ico':'CacheSpark.ico','/insights.js':'insights.js','/screen.css':'screen.css','/main.js':'main.js','/neuron.js':'neuron.js','/three.module.js':'node_modules/three/build/three.module.js','/three.core.js':'node_modules/three/build/three.core.js','/controls.js':'node_modules/three/examples/jsm/controls/OrbitControls.js','/icons.js':'node_modules/lucide/dist/umd/lucide.min.js'}
+staticFiles['/identity.js']='identity.js'
 const server=http.createServer(async(req,res)=>{
  const fail=(n=404)=>{res.writeHead(n);res.end()}
  res.setHeader('Cache-Control','no-store')
@@ -119,13 +123,18 @@ const server=http.createServer(async(req,res)=>{
   let raw=''
   req.setEncoding('utf8')
   for await(const part of req){raw+=part;if(raw.length>4096)return fail(413)}
-  let {q,id,log,agent,key,action,name,level,text,source,cwd,ticket,session}=JSON.parse(raw)
+  let {q,id,log,agent,key,action,name,level,text,source,cwd,ticket,session,model,program}=JSON.parse(raw)
+  const direct=url==='/magnitude'&&!local&&req.headers['sec-fetch-site']==='same-origin'
   if(url==='/project'&&local){
     if(action==='bind'){
-      sessionFolder(session,cwd)
+      sessionFolder(session,cwd,identity('codex',model).model)
       return json({ok:true})
     }
-    if(session)cwd=sessionFolder(session)
+    if(session){
+      const binding=sessionFolder(session)
+      cwd=binding.root
+      model=model||binding.model
+    }
     if(['auto','status'].includes(action)){
       const status=identify(cwd,action)
       if(status.key!==brainKey)status.legacy=false
@@ -133,7 +142,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(action!=='recall'||!key||identify(cwd,'recall').key!==key||
       !['auto','mcp'].includes(source)||typeof q!=='string'||q.trim().length<2||q.length>300)return fail(403)
-    if(key!==brainKey)return json(await background(key,q.trim(),source))
+    if(key!==brainKey)return json(await background(key,q.trim(),source,identity('codex',model,program)))
     agent='codex'
   }
   if(url==='/connect'&&!local&&req.headers['sec-fetch-site']==='same-origin'){
@@ -152,7 +161,13 @@ const server=http.createServer(async(req,res)=>{
     return json(result)
   }
   if(key!==brainKey)return fail(409)
-  if(url==='/routing'&&!local&&agents.includes(agent)){
+  if(direct){
+    if(action==='list')return json({models:await discover().catch(()=>[])})
+    if(action!=='ask'||!can('magnitude')||!identity('magnitude',model).model)return fail(403)
+    if(localJob)return json({error:'busy'})
+    agent='magnitude';program='Magnitude'
+  }
+  if(url==='/routing'&&!local&&agents.includes(agent)&&agent!=='magnitude'){
     const runtime=process.execPath,script=path.join(dir,'auto.mjs')
     return json({runtime,script,server:path.join(dir,'mcp.mjs'),key:brainKey,
       hook:agent==='codex'?promptHook(runtime,script,brainKey):undefined})
@@ -161,6 +176,8 @@ const server=http.createServer(async(req,res)=>{
     return json({mcpServers:{['cachespark-'+agent]:{command:process.execPath,args:[path.join(dir,'mcp.mjs'),agent,brainKey]}}})
   }
   if(url==='/permission'&&!local&&agents.includes(agent)&&['off','read','write'].includes(level)){
+    if(agent==='magnitude'&&level==='write')return fail(403)
+    if(agent==='magnitude'&&level==='off')localJob?.abort()
     if(agent==='codex'&&level==='off'&&connected(key))disconnect(key)
     db.prepare('INSERT OR REPLACE INTO permissions VALUES(?,?)').run(agent,level)
     publish('intelligence',intelligence())
@@ -183,9 +200,10 @@ const server=http.createServer(async(req,res)=>{
     const full=source==='full'&&/\.md$/i.test(id)
     if(full){
       const size=tokens('--- '+id+' ---\n'+state.files.get(id).raw)
-      db.prepare('INSERT INTO full_reads VALUES(?,?,?)').run(Date.now(),agent,size)
+      const who=identity(agent,model,program)
+      db.prepare('INSERT INTO full_reads(ts,actor,size,model,program) VALUES(?,?,?,?,?)').run(Date.now(),agent,size,who.model,who.program)
     }
-    record(agent,id,'',full?'full':'legacy')
+    record(agent,id,'',full?'full':'legacy',identity(agent,model,program))
     if(full)publish('intelligence',intelligence())
     const items=history()
     publish('recall',{brainKey,vaultKey:brainKey,entry:items[0],history:items,weights:weights()})
@@ -202,6 +220,7 @@ const server=http.createServer(async(req,res)=>{
       const next=scan(new Map(),info.base)
       clearTimeout(timer)
       await watcher.close()
+      localJob?.abort()
       base=info.base;brain=info.brain;brainKey=info.brainKey;state=next
       save('last.json',{root:base})
       openDatabase()
@@ -213,16 +232,28 @@ const server=http.createServer(async(req,res)=>{
     }finally{picking=false}
   }
   if(url==='/cards')return json(cards)
-  if((url==='/context'||(url==='/project'&&local))&&typeof q==='string'&&q.trim().length>1&&q.length<=300){
-    const client=!req.headers.origin&&!req.headers['sec-fetch-site']
-    if(client&&(!local||!can(agent)))return fail(403)
+  if((direct||url==='/context'||(url==='/project'&&local))&&typeof q==='string'&&q.trim().length>1&&q.length<=300){
+    const client=local||direct
+    const who=client?identity(agent,model,program):{model:'',program:''}
+    if(client&&!can(agent))return fail(403)
     const turn=generation
     const result=await route(state,chunks,sem,q.trim())
     if(turn!==generation||key!==brainKey||(client&&!can(agent))||(url==='/project'&&!connected(key)))return fail(409)
     if(result.ids.length){
-      db.prepare('INSERT INTO savings VALUES(?,?,?,?,?)').run(Date.now(),client?agent:'preview',result.before,result.after,result.ids.length)
+      if(direct){
+        if(localJob)return json({error:'busy'})
+        const job=localJob=new AbortController()
+        res.once('close',()=>job.abort())
+        const valid=()=>!job.signal.aborted&&key===brainKey&&turn===generation&&can('magnitude')
+        try{
+          const response=await askLocal(who.model,q.trim(),result.body,valid,job.signal)
+          if(!valid()||response.error)return json({error:response.error||'changed'})
+          result.answer=response.answer
+        }catch{return json({error:'offline'})}finally{localJob=null}
+      }
+      saveRoute(db,client?agent:'preview',result,who)
       if(client)for(const id of result.ids){
-        record(agent,id,'',source==='auto'?'auto':source==='mcp'?'mcp':'route')
+        record(agent,id,'',direct?'direct':source==='auto'?'auto':source==='mcp'?'mcp':'route',who)
         const items=history()
         publish('recall',{brainKey,vaultKey:brainKey,entry:items[0],history:items,weights:weights()})
       }
@@ -249,9 +280,10 @@ function observe(){
    return !!rel&&(!allowed(rel,scope)||(stat?.isDirectory()&&!allowed(rel+'/check.md',scope))||(stat?.isFile()&&!documentPath(rel)))
  }}).on('all',()=>{clearTimeout(timer);timer=setTimeout(update,180)}).on('error',()=>console.warn('watch fallback'))
 }
-let chooseFolder=pick
-export function start(chooser=pick){
+let chooseFolder=pick,askLocal=complete
+export function start(chooser=pick,localCompletion=complete){
  chooseFolder=chooser
+ askLocal=localCompletion
  server.listen(port,'127.0.0.1',()=>{
    rebuild()
    observe()

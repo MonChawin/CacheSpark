@@ -1,5 +1,8 @@
 import {convert} from './document.mjs'
 import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {upgrade,usage,saveRoute} from './usage.mjs'
+import {identity} from './identity.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -16,7 +19,15 @@ delete process.env.ATLAS_ROOT
 const {promptHook}=await import('./brain.mjs')
 const {start}=await import('./server.mjs')
 const {origin,secret}=await import('./settings.mjs')
-const server=start(()=>root)
+let localCalls=0
+const server=start(()=>root,async(model,q,body,valid)=>{
+ localCalls++
+ assert(valid())
+ assert.equal(model,'test/ready')
+ assert.equal(q,'rainfall gauge')
+ assert.match(body,/rain gauge/)
+ return localCalls===1?{error:'busy'}:{answer:'test answer'}
+})
 await once(server,'listening')
 let key
 const get=async()=>fetch(origin+'/graph',{headers:{'x-cachespark-key':secret}}).then(r=>r.json())
@@ -31,6 +42,17 @@ async function waitFor(predicate){
 }
 const client=new Client({name:'cachespark-test',version:'1'})
 async function test(){
+ const old=new DatabaseSync(':memory:')
+ old.exec("CREATE TABLE activity(seq INTEGER PRIMARY KEY,ts INTEGER,kind TEXT,id TEXT,prev TEXT); CREATE TABLE savings(ts INTEGER,actor TEXT,original INTEGER,routed INTEGER,docs INTEGER); INSERT INTO savings VALUES(0,'codex',100,40,1)")
+ upgrade(old);upgrade(old)
+ for(let i=0;i<500;i++)saveRoute(old,'magnitude',{before:160,after:80,ids:['one','two']},identity('magnitude','provider/model-'+i))
+ const many=usage(old)
+ assert.equal(many.models.length,500)
+ assert.equal(many.calls,501)
+ assert.equal(many.original-many.routed,40060)
+ assert.equal(many.agents.codex.calls,1)
+ old.close()
+ console.log('PASS: legacy migration, 500 distinct model IDs, one count per retrieval')
  assert.equal(await (await fetch(origin+'/health')).text(),'CacheSpark V3')
  for(const file of ['/','/cachespark.svg','/favicon.ico']){
    const resp=await fetch(origin+file,{headers:{origin}})
@@ -123,6 +145,35 @@ async function test(){
  assert.equal(counted.totals.preview.calls,1)
  assert.equal(counted.totals.calls,4)
  console.log('PASS: automatic MCP hook, scope, full vs routed reads, preview isolation, daily agent totals')
+ const tagged=(model,program)=>client.callTool({name:'cachespark_recall',arguments:{question:'rainfall gauge'},
+   _meta:{'cachespark/model':model,'cachespark/program':program}})
+ const id='lab/vendor/Custom-4096:Q6'
+ await tagged(id,'Editor A')
+ await tagged(id,'Editor B')
+ await tagged('__proto__','Agent C')
+ const taggedGraph=await get()
+ assert.equal(taggedGraph.totals.models.find(m=>m.model===id).calls,2)
+ assert.equal(taggedGraph.totals.traces.filter(t=>t.model===id).length,2)
+ assert.equal(taggedGraph.history[0].program,'Agent C')
+ assert.equal(taggedGraph.history[0].model,'__proto__')
+ assert.equal(taggedGraph.totals.calls,7)
+ assert(!(await post('/permission',{agent:'magnitude',level:'write'})).ok)
+ const direct=()=>fetch(origin+'/magnitude',{method:'POST',headers:{origin,'content-type':'application/json','sec-fetch-site':'same-origin'},
+   body:JSON.stringify({key,action:'ask',q:'rainfall gauge',model:'test/ready'})})
+ assert.equal((await direct()).status,403)
+ assert.equal(localCalls,0)
+ await post('/permission',{agent:'magnitude',level:'read'})
+ assert.equal((await (await direct()).json()).error,'busy')
+ assert.equal((await get()).totals.calls,7)
+ assert.equal((await (await direct()).json()).answer,'test answer')
+ const localGraph=await get()
+ assert.equal(localGraph.history[0].source,'direct')
+ assert.equal(localGraph.history[0].model,'test/ready')
+ assert.equal(localGraph.totals.agents.magnitude.calls,1)
+ await post('/permission',{agent:'magnitude',level:'off'})
+ assert.equal((await direct()).status,403)
+ assert.equal(localCalls,2)
+ console.log('PASS: arbitrary model IDs, distinct programs and read-only Magnitude')
  await second.close()
  console.log('PASS: two concurrent MCP clients, independent permissions, both traces')
  assert.deepEqual(convert('<base href="https://example.org/"><a href="cloud.md">Remote</a>').links,[])

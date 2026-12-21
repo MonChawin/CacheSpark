@@ -10,6 +10,8 @@ Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Window
 
 In this recording, two local MCP test clients read the same folder at once. **Cyan** traces the Codex label looking up exposures. **Orange** traces the Grok label checking archive policy. Click a trace to inspect its last source. The highlights show tool activity, not a model’s private reasoning. Ambient sparks are decorative.
 
+**Using local models?** [See which model read each note, or ask a ready Magnitude model directly](#multi-model-memory-trace-and-magnitude).
+
 ## Why use a second brain for a project?
 
 Imagine picking up a bug after a handoff. The ticket says “retry failed uploads,” but the reason for the retry limit lives in an architecture decision and the acceptance tests live in a release checklist. A new agent needs those passages and their sources, not every meeting note.
@@ -88,7 +90,7 @@ Open [the Brain picker](http://127.0.0.1:8766/?brains=1) if the app did not open
 | 8 / 9 | Folders / Topics | Browse directories or compare automatically grouped notes. |
 | 10 | Get context | Retrieve excerpts with source paths. |
 | 11 / 12 / 13 | AI links / Cards / Tokens | Inspect predicted links, deduplicated extracts or measured input sizes. |
-| 14 / 15 | Codex / Grok | Jump to the last note retrieved under that label. |
+| 14 / 15 | Memory Trace | Jump to the last source retrieved by a program and model. The two labels in the screenshot are examples. |
 | 16 | Current title | Reopen details or the folder list. |
 | 17 | AI | Show or hide inferred links. |
 | 18 / 19 / 20 | − / + / Reset | Zoom out, zoom in or return to the starting view. |
@@ -184,6 +186,31 @@ This copies the bundle to `~/.codex/plugins/cachespark`, merges the entry into `
 
 **Reproduce the isolation test:** run `npm test`. Two simultaneous sessions ask about attachment limits in identically named files (74 vs 29 MB). The test checks separate results, a change to 88 MB, cancellation, nested projects, missing bindings and revocation. It doesn't require an AI subscription or send test prompts to a model.
 
+## Multi-model Memory Trace and Magnitude
+
+**Memory Trace** separates the calling program from the model. For example, one local model used through two clients can have two trace rows but one model total. Click a read to jump to its source. **Tokens** lets you search model IDs and compare retrieval counts, full reads and estimated context saved. Older events without a model stay under their original client; CacheSpark doesn't guess from the model that's loaded now.
+
+There is no model allowlist. New model IDs get a repeatable color; DeepSeek defaults to blue and Muse Glimmer to violet. Customize them in **Appearance**. Colors can repeat, so use the full ID in the tooltip to distinguish similar models. Model labels do not grant access or prove identity. The regression suite checks 500 synthetic IDs without running any model.
+
+### Ask a local model on Windows
+
+1. Load a model in Magnitude. CacheSpark checks the loopback catalog at `127.0.0.1:10100/inference/v1/models` and reads the Windows Magnitude CLI's `models list` on startup and when you open the Magnitude panel. **Installed** and **Ready** describe availability, not reads.
+2. In the intended Brain, open **MCP → Magnitude → Search and read**. Access starts **Off**, and this connector cannot save memories. Only enable it for a local service you trust.
+3. Click **Magnitude** under Memory Trace. Choose a ready model and ask a focused question such as “Which notes explain the archive policy?” Only submitting sends the question and selected excerpts to the local chat endpoint. No model is started or switched for you. Check the cited sources.
+4. If the worker appears busy or Windows can't confirm it's idle, no prompt is sent. CacheSpark allows one direct request at a time and doesn't queue retries. The check isn't a lock on other apps: avoid starting another chat during a request. This feature **does not monitor or intercept separate Magnitude chats**.
+
+### Identify a model over MCP
+
+Clients that switch models can set `params._meta["cachespark/model"]` and `params._meta["cachespark/program"]` on each MCP tool call. The updated AUTO hook also accepts a supplied `model` field. Without a model ID, the trace shows the program only. Never put secrets in labels.
+
+For a **fixed-model** client, these optional environment variables can be added to the [manual TOML example](#connect-an-mcp-client) below. Replace the placeholders and match the server name. Don't set a fixed label for a client that switches models.
+
+```toml
+[mcp_servers.cachespark-codex.env]
+CACHESPARK_MODEL = "vendor/model-id"
+CACHESPARK_PROGRAM = "Desktop client"
+```
+
 ## Connect an MCP client
 
 This is the **manual, single-Brain** alternative. Do not add a fixed Brain globally if you work across unrelated projects.
@@ -232,6 +259,7 @@ The hook ignores other Brains, very short prompts, some greetings and obvious cr
 |---|---|
 | ⚡ AUTO | A prompt hook requested excerpts through MCP. |
 | ◆ MCP / ROUTE | An explicit tool or local context request returned excerpts. |
+| ◆ LOCAL | A direct Magnitude request returned an answer using routed excerpts. |
 | ▤ FULL | A complete indexed Markdown file was requested through the local `--full` helper. |
 | ◇ | Legacy read notification; retrieval mode unknown. |
 
@@ -268,7 +296,7 @@ In [Star trails.md](examples/Orbit/Star%20trails.md), the plan is **120 frames, 
 | 39 / 40 / 41 | Choose a local image or muted looping video, remove it or adjust brightness. Up to 100 MB; PNG, JPEG, WebP, AVIF, MP4 or WebM with a supported codec. |
 | 42 / 43 | Fibre color and default neuron color. |
 | 44 / 45 | Ambient current color and switch for moving currents. Turn them off to keep read halos and the activity history without travelling sparks. |
-| 46 / 47 | Colors for Codex and Grok, including their Memory Trace indicators. |
+| 46 / 47 | Client colors. Additional model colors appear as model IDs become known. |
 | 48 | Enable folder colors instead of one default cell color. |
 | 49 / 50 / 51 | Orbit’s Gear, Review and root categories. Your first-level folders appear here. |
 | 52 | Reset appearance including the local background. |
@@ -283,6 +311,12 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 </details>
 
 ## คู่มือภาษาไทย
+
+### แยกโมเดลใน Memory Trace และถามผ่าน Magnitude
+
+ไม่จำกัดรายชื่อรุ่น โมเดลที่ส่งรหัสมาจะมีสีและชื่อแยกจากโปรแกรมที่ใช้ กดรายการที่อ่านแล้วเพื่อดูต้นทาง เปลี่ยนสีได้ใน **Appearance** และค้นรหัสรุ่นใน **Tokens** เพื่อดูจำนวนครั้งและบริบทที่ประหยัดโดยประมาณ ถ้าโปรแกรมไม่ส่งชื่อรุ่น จะแสดงชื่อโปรแกรมโดยไม่เดา
+
+บน Windows ให้โหลดโมเดลใน Magnitude ก่อน แล้วเลือก **MCP → Magnitude → Search and read** ใน Brain ที่ต้องการ (ค่าเริ่มต้นปิด อ่านอย่างเดียว) กด **Magnitude** ใต้ Memory Trace แล้วเลือกรุ่นที่พร้อมเพื่อถามจากโน้ต สถานะ **Installed / Ready** ไม่ใช่หลักฐานว่าอ่านข้อมูลแล้ว ระบบไม่ดักแชทอื่น ไม่ส่งคำถามเอง และจะไม่ส่งงานเมื่อพบว่าเครื่องกำลังประมวลผลหรือตรวจสถานะไม่ได้ ระหว่างรอคำตอบอย่าเริ่มงานซ้อนจากอีกโปรแกรม
 
 **CacheSpark คือ Second Brain สำหรับเอเจนต์เขียนโค้ด** เวลาเปลี่ยนเอเจนต์หรือเริ่มแชตใหม่ ให้ถามถึงกฎที่ต้องใช้พร้อมเหตุผลและที่มา แทนการส่งเอกสารทั้งโปรเจกต์เข้าแชต ระบบค้นจากคำและความหมาย ตัดข้อความซ้ำ แล้วส่งข้อความที่คัดไว้ไม่เกิน 3 แหล่ง รวมไม่เกิน 1,000 โทเคนต่อการเรียกค้นหนึ่งครั้ง
 

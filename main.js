@@ -1,5 +1,6 @@
 import {languageMenu,lang,tr} from './locale.js'
 import {installAppearance} from './appearance.js'
+import {connectors,traceKey,shortName} from './identity.js'
 languageMenu()
 import {install,contextForm} from './insights.js'
 import * as brain from './neuron.js'
@@ -38,7 +39,7 @@ function refresh(keep=false,changed=[]){
  $('#focus').classList.toggle('active',!all);$('#all').classList.toggle('active',all)
  brain.render(data,all?null:current,graph.edges,choose,keep,changed,layer?graph.suggestions:[])
  brain.reinforce(graph.weights)
- for(const e of recent.values())if(Date.now()-e.ts<14000)brain.highlight(e.id,e.kind,e.ts)
+ for(const e of recent.values())if(Date.now()-e.ts<14000)glow(e,e.ts)
 }
 function choose(id){
  if(!map?.has(id))return
@@ -132,8 +133,8 @@ function folders(){
  }
 }
 const verbs={codex:tr('Codex อ่าน'),grok:tr('Grok อ่าน'),open:tr('เปิดในกราฟ'),edit:tr('แก้ไข'),move:tr('ย้ายหรือเปลี่ยนชื่อ'),delete:tr('ลบ'),add:tr('เพิ่ม')}
-const badge=e=>({auto:'⚡ AUTO',mcp:'◆ MCP',route:'◆ ROUTE',full:'▤ FULL',legacy:'◇'}[e.source]||'')
-const eventTitle=e=>[verbs[e.kind]||'MCP',badge(e)].filter(Boolean).join(' · ')
+const badge=e=>({auto:'⚡ AUTO',mcp:'◆ MCP',route:'◆ ROUTE',direct:'◆ LOCAL',full:'▤ FULL',legacy:'◇'}[e.source]||'')
+const eventTitle=e=>[e.model&&shortName(e.model),e.program||verbs[e.kind]||'MCP',badge(e)].filter(Boolean).join(' · ')
 function history(){
  show('history','ACTIVITY  /  LOCAL')
  item('p',tr('⚡ อัตโนมัติ · ◆ คัดย่อ · ▤ เต็มไฟล์ · ◇ ไม่ทราบ'))
@@ -144,7 +145,7 @@ function history(){
    const token=seq
    live.forEach((e,i)=>setTimeout(()=>{
      if(seq!==token||!all)return
-     if(!brain.highlight(e.id,e.kind))brain.flash([e.id])
+     if(!glow(e))brain.flash([e.id])
      toast(eventTitle(e)+' · '+e.id)
    },1800*i))
  })
@@ -153,28 +154,68 @@ function history(){
    row(eventTitle(e)+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>choose(e.id):null)
  }
 }
-const actors=['codex','grok']
-const recent=new Map()
+const recent=new Map(),buttons=new Map(),list=$('#traceList')
+function glow(e,ts){
+ return Object.hasOwn(connectors,e.kind)&&brain.highlight(e.id,traceKey(e),ts,theme.ink(e.model,e.kind))
+}
+function buttonFor(e){
+ const key=traceKey(e),program=e.program||connectors[e.kind]
+ if(buttons.has(key))return buttons.get(key)
+ const el=item('button','',list)
+ el.disabled=true;el.className='agent';el.dataset.actor=e.kind;el.dataset.model=e.model||''
+ el.style.setProperty('--ink',theme.ink(e.model,e.kind))
+ item('b',e.model?shortName(e.model):program,el)
+ if(e.model)item('small',program,el)
+ item('span',e.last?new Date(e.last).toLocaleString(lang):tr('รอการอ่าน'),el)
+ el.title=[e.model,program].filter(Boolean).join(' · ')
+ buttons.set(key,el)
+ return el
+}
+$('#traceStats').onclick=()=>$('#metrics').click()
+document.addEventListener('magnitude-models',e=>showCatalog(e.detail))
+async function catalog(){
+ const key=graph.brainKey
+ const r=await post('/magnitude',{action:'list'}).catch(()=>null)
+ if(graph.brainKey!==key||!r?.models)return
+ showCatalog(r.models)
+}
+function showCatalog(models){
+ const ids=new Set(models.map(m=>m.id))
+ const previous=new Set(graph.totals.traces.map(traceKey))
+ for(const [key,el] of buttons){
+   if(el.dataset.actor==='magnitude'&&!ids.has(el.dataset.model)&&!previous.has(key)&&!recent.has(key)){
+     el.remove();buttons.delete(key)
+   }
+ }
+ for(const m of models){
+   const e={kind:'magnitude',model:m.id,program:'Magnitude'}
+   const el=buttonFor(e)
+   if(!recent.has(traceKey(e))&&!previous.has(traceKey(e))){
+     el.querySelector('span').textContent=m.ready?tr('พร้อม · ยังไม่มีการอ่าน'):tr('ติดตั้งแล้ว · ยังไม่มีการอ่าน')
+   }
+ }
+}
 function trace(e,signal=true){
- if(!actors.includes(e.kind))return
- const el=$('#'+e.kind)
+ if(!Object.hasOwn(connectors,e.kind))return
+ const el=buttonFor(e)
+ list.prepend(el)
+ if(signal)list.scrollTo(0,0)
  const when=new Date(e.ts).toLocaleTimeString(lang)
- recent.set(e.kind,e)
+ recent.set(traceKey(e),e)
  el.disabled=!map.has(e.id)
  el.dataset.source=e.source||'legacy'
- el.title=badge(e)+' · '+e.id+' · '+when
+ el.title=[e.model,e.program,badge(e),e.id,when].filter(Boolean).join(' · ')
  el.querySelector('span').textContent=badge(e)+' · '+when+' · '+(map.get(e.id)?.name||e.id)
- el.onclick=()=>{choose(e.id);brain.highlight(e.id,e.kind)}
+ el.onclick=()=>{choose(e.id);glow(e)}
  el.classList.toggle('hot',signal)
  if(signal){
-   if(!brain.highlight(e.id,e.kind)){
+   if(!glow(e)){
       all=true;refresh(false)
-      for(const other of recent.values())if(Date.now()-other.ts<14000)brain.highlight(other.id,other.kind)
    }
    toast(eventTitle(e)+' · '+e.id)
  }
 }
-setInterval(()=>{for(const e of recent.values())if(Date.now()-e.ts>14000)$('#'+e.kind).classList.remove('hot')},1000)
+setInterval(()=>{for(const [key,e] of recent)if(Date.now()-e.ts>14000)buttons.get(key)?.classList.remove('hot')},1000)
 const brainPicker=$('#brainPicker')
 const ticket=location.hash.match(/^#connect=([a-f0-9]{36})$/)?.[1]
 async function reviewProject(){
@@ -233,7 +274,6 @@ stream.addEventListener('intelligence',e=>{
  Object.assign(graph,change)
  if(redraw){
    refresh(true)
-   for(const entry of recent.values())if(Date.now()-entry.ts<14000)brain.highlight(entry.id,entry.kind)
    if(side==='note')details(false)
  }
  insights()
@@ -248,11 +288,10 @@ stream.addEventListener('graph',e=>{
  if(first){
    recent.clear();hide();queryId++;hits.hidden=true;input.value=''
    all=!graph.nodes.some(n=>n.id==='HANDOFF.md');current='HANDOFF.md'
-   for(const actor of actors){
-     const el=$('#'+actor)
-     el.disabled=true;el.classList.remove('hot');el.title='';delete el.dataset.source
-     el.querySelector('span').textContent=tr('รอการอ่าน')
-   }
+   buttons.clear();list.replaceChildren()
+   for(const e of graph.totals.traces||[])buttonFor(e)
+   for(const kind of ['codex','grok'])buttonFor({kind})
+   catalog()
  }
  if(first&&!ticket&&(graph.welcome||['brains','libraries','vaults'].some(k=>new URLSearchParams(location.search).has(k)))&&!brainPicker.open){
    window.history.replaceState(null,'','/')
@@ -263,10 +302,11 @@ stream.addEventListener('graph',e=>{
  refresh(!first,(graph.changes||[]).map(c=>c.id))
  insights()
  if(!graph.nodes.length)$('#subtitle').textContent=tr('ยังไม่มีโน้ต · เพิ่มไฟล์ .md / .html / .htm ในโฟลเดอร์นี้')
- for(const actor of actors){
-   const entry=graph.history.find(e=>e.kind===actor)
-   if(entry)trace(entry,first&&Date.now()-entry.ts<14000)
-   if(!first&&entry&&Date.now()-entry.ts<14000){brain.highlight(entry.id,actor);$('#'+actor).classList.add('hot')}
+ const latest=new Map()
+ for(const e of graph.history)if(Object.hasOwn(connectors,e.kind)&&!latest.has(traceKey(e)))latest.set(traceKey(e),e)
+ for(const entry of [...latest.values()].reverse()){
+   if(recent.get(traceKey(entry))?.seq===entry.seq)continue
+   trace(entry,first&&Date.now()-entry.ts<14000)
  }
  if(!first){
    if(side==='note')details(false)

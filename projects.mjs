@@ -7,19 +7,19 @@ import {home,empty,fingerprint,readJSON,save} from './settings.mjs'
 import {initBrain} from './brain.mjs'
 import {scan} from './indexer.mjs'
 import {initNotes,addNotes} from './organize.mjs'
-import {upgrade} from './usage.mjs'
+import {upgrade,saveRoute} from './usage.mjs'
 import {prepare,consolidate,route} from './memory.mjs'
 
 // The registry belongs to this user, not to the checkout. A marker alone grants nothing.
 const registry='projects.json'
 const sessions=new Map()
-export function sessionFolder(session,folder){
+export function sessionFolder(session,folder,model){
  if(typeof session!=='string'||session.length<8||session.length>160)throw Error('Missing thread')
  if(folder!==undefined){
    sessions.delete(session)
    const root=canonical(folder)
    if(sessions.size>=512)sessions.delete(sessions.keys().next().value)
-   sessions.set(session,root)
+   sessions.set(session,{root,model})
  }
  if(!sessions.has(session))throw Error('No project for thread')
  return sessions.get(session)
@@ -113,13 +113,14 @@ export function identify(cwd,action){
 
 // Inactive Brains are read on demand. Do not switch the graph or share vectors,
 // file maps, usage metrics or permissions between roots.
-export async function background(key,q,source){
+export async function background(key,q,source,who){
  const root=roots.get(key)
  if(!valid(key,root))throw Error('Unlinked')
  const db=new DatabaseSync(path.join(home,key+'.sqlite'))
  const canRead=()=>['read','write'].includes(db.prepare("SELECT level FROM permissions WHERE agent='codex'").get()?.level)
  try{
    if(!canRead())throw Error('No permission')
+   upgrade(db)
    const next=addNotes(db,scan(cache.get(key),root))
    cache.delete(key)
    cache.set(key,next.files)
@@ -128,9 +129,9 @@ export async function background(key,q,source){
    const result=await route(next,chunks,null,q)
    if(!connected(key)||!canRead())throw Error('Revoked')
    if(result.ids.length){
-     db.prepare("INSERT INTO savings VALUES(?,'codex',?,?,?)").run(Date.now(),result.before,result.after,result.ids.length)
-     const insert=db.prepare("INSERT INTO activity(ts,kind,id,prev,source) VALUES(?,'codex',?,'',?)")
-     for(const id of result.ids)insert.run(Date.now(),id,source)
+     saveRoute(db,'codex',result,who)
+     const insert=db.prepare("INSERT INTO activity(ts,kind,id,prev,source,model,program) VALUES(?,'codex',?,'',?,?,?)")
+     for(const id of result.ids)insert.run(Date.now(),id,source,who.model,who.program)
      db.exec('DELETE FROM activity WHERE seq <= (SELECT MAX(seq)-300 FROM activity)')
    }
    return result

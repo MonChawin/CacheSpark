@@ -103,7 +103,7 @@ export async function route(state,chunks,sem,q,budget=1000){
 }
 export function strength(history,now=Date.now()){
  const result=new Map()
- for(const e of history)if(['open','codex','grok'].includes(e.kind)){
+ for(const e of history)if(['open','codex','grok','magnitude'].includes(e.kind)){
    const w=2**(-Math.max(0,now-e.ts)/(7*86400000))
    result.set(e.id,(result.get(e.id)||0)+w)
  }

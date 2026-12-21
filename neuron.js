@@ -337,15 +337,16 @@ function removeGlow(k){
  for(const o of [item.wave,item.glow])if(o){scene.remove(o);o.geometry.dispose();o.material.dispose()}
  live.delete(k)
 }
-export function highlight(id,who,ts=Date.now()){
+export function highlight(id,who,ts=Date.now(),ink){
  const n=view.find(v=>v.id===id)
- if(!n||!colors[who])return false
+ if(!n||(!ink&&!Object.hasOwn(colors,who)))return false
  if(fixed!==null)return true
- const color=colors[who],key=who+':'+id
+ const color=ink?toneOf(ink):colors[who],key=who+':'+id
  removeGlow(key)
  if(live.size>=16)removeGlow(live.keys().next().value)
  const paths=who==='related'?[]:n.root?view.filter(v=>v.path).slice(0,9).map(v=>v.path.slice().reverse()):n.routes||[n.path].filter(Boolean)
- const wave=theme.enabled&&current(paths.map((path,i)=>({path,phase:(who==='grok'?.45:.08)+i*.115,speed:.83})),color,true)
+ const offset=seed(who)()
+ const wave=theme.enabled&&current(paths.map((path,i)=>({path,phase:offset+i*.115,speed:.83})),color,true)
  const pts=group()
  pts.add(n.p,Math.max(1.5,n.size*14),color,2.1,1)
  pts.add(n.p,Math.max(.55,n.size*5),color,.96)

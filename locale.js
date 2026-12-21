@@ -4,6 +4,19 @@ const chosen=localStorage.getItem(storageKey)||navigator.language.split('-')[0]
 export const lang=Object.hasOwn(names,chosen)?chosen:'en'
 const column=Object.keys(names).indexOf(lang)
 const strings=new Map(`ค้นหาโน้ตใน Brain นี้|Search this Brain|搜索笔记|ノートを検索|노트 검색|Buscar notas
+โปรแกรมและโมเดล|Apps and models|应用和模型|アプリとモデル|앱 및 모델|Apps y modelos
+แยกตามโมเดล|By model|按模型|モデル別|모델별|Por modelo
+แยกตามโปรแกรม|By app|按应用|アプリ別|앱별|Por aplicación
+ค้นหาโมเดล|Find a model|查找模型|モデルを検索|모델 검색|Buscar modelo
+ไม่พบข้อมูล|No matching data|无匹配数据|該当なし|일치하는 데이터 없음|Sin resultados
+พร้อม · ยังไม่มีการอ่าน|Ready · no reads yet|已就绪 · 未读取|準備完了 · 未読|준비됨 · 읽기 전|Listo · sin lecturas
+ติดตั้งแล้ว · ยังไม่มีการอ่าน|Installed · no reads yet|已安装 · 未读取|インストール済み · 未読|설치됨 · 읽기 전|Instalado · sin lecturas
+ถามโมเดลในเครื่อง|Ask local model|询问本地模型|ローカルモデルに質問|로컬 모델에 질문|Preguntar al modelo local
+ส่งคำถามและข้อความที่คัดจาก Brain นี้ไปยัง Magnitude ในเครื่องเมื่อกดถามเท่านั้น|Only when you ask, this question and selected Brain excerpts go to local Magnitude.|仅在提问时向本地 Magnitude 发送问题和片段。|質問時のみ質問と抜粋をローカルの Magnitude に送ります。|질문할 때만 로컬 Magnitude에 질문과 발췌문을 보냅니다.|Solo al preguntar se envían la consulta y los extractos a Magnitude local.
+รีเฟรชโมเดล|Refresh models|刷新模型|モデルを更新|모델 새로고침|Actualizar modelos
+เปิดสิทธิ์อ่านใน MCP|Manage read access in MCP|管理 MCP 读取权限|MCP の読み取り権限|MCP 읽기 권한|Permiso de lectura en MCP
+โหลดโมเดลใน Magnitude แล้วรีเฟรช|Load a model in Magnitude and refresh|在 Magnitude 加载模型并刷新|Magnitude でモデルを読み込み更新|Magnitude에서 모델 로드 후 새로고침|Carga un modelo en Magnitude y actualiza
+เครื่องไม่ว่างหรือยืนยันสถานะไม่ได้ · ไม่ส่งงาน|Busy or idle check unavailable · not sent|忙碌或状态未知 · 未发送|使用中または状態不明 · 未送信|사용 중 또는 상태 불명 · 전송 안 됨|Ocupado o estado desconocido · no enviado
 เปิด สร้าง หรือสลับ Brain|Open, create or switch Brains|打开、新建或切换 Brain|Brain を開く・作成・切替|Brain 열기, 만들기, 전환|Abrir, crear o cambiar de Brain
 สิทธิ์ AI และ MCP|AI and MCP access|AI 和 MCP 权限|AI と MCP の権限|AI 및 MCP 권한|Permisos de IA y MCP
 ปรับแต่ง|Appearance|外观|外観|화면 설정|Apariencia

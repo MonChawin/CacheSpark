@@ -1,7 +1,8 @@
 import {tr} from './locale.js'
+import {colorOf,shortName} from './identity.js'
 
 const defaults=()=>({cell:'#bedaff',fibre:'#b3d5ff',current:'#70ccff',enabled:true,
-  codex:'#26ddff',grok:'#ff8333',brightness:36,byFolder:false,groups:Object.create(null)})
+  codex:'#26ddff',grok:'#ff8333',models:Object.create(null),brightness:36,byFolder:false,groups:Object.create(null)})
 const palette=['#5fe2cd','#ffbe76','#b9a1ff','#83bbff','#fe97bb','#c4ef72']
 const valid=color=>/^#[a-f0-9]{6}$/i.test(color)
 function load(id){
@@ -13,6 +14,7 @@ function load(id){
    for(const k of ['enabled','byFolder'])if(typeof saved[k]==='boolean')state[k]=saved[k]
    if(Number.isFinite(saved.brightness))state.brightness=Math.max(0,Math.min(80,saved.brightness))
    for(const [k,v] of Object.entries(saved.groups||{}))if(valid(v))state.groups[k]=v
+   for(const [k,v] of Object.entries(saved.models||{}))if(valid(v))state.models[k]=v
  }catch{}
  return state
 }
@@ -77,7 +79,7 @@ export function installAppearance({$,brain,show,info,item,hide,data,side,toast,r
  }
  function apply(redraw=true){
    wall.style.opacity=state.brightness/100
-   for(const key of ['codex','grok'])$('#'+key).style.setProperty('--ink',state[key])
+   for(const el of document.querySelectorAll('.agent'))el.style.setProperty('--ink',init.ink(el.dataset.model,el.dataset.actor))
    $('.sourceKey').style.color=state.fibre
    brain.appearance(state)
    if(redraw){
@@ -101,6 +103,7 @@ export function installAppearance({$,brain,show,info,item,hide,data,side,toast,r
    if(changed&&side()==='appearance')open()
  }
  init.motion=motion
+ init.ink=(model,actor)=>model?state.models[model]||colorOf(model):state[actor]||colorOf(actor)
  function open(){
    const scroll=side()==='appearance'?$('article').scrollTop:0
    show('appearance','CACHESPARK  /  STUDIO')
@@ -141,6 +144,11 @@ export function installAppearance({$,brain,show,info,item,hide,data,side,toast,r
    control(tr('เปิดกระแสไฟ'),'enabled','checkbox')
    item('h4',tr('สีเมื่ออ่าน'),area)
    control('Codex','codex');control('Grok','grok')
+   const ids=new Set([...data().totals.models.map(m=>m.model),...Array.from(document.querySelectorAll('.agent'),el=>el.dataset.model)])
+   for(const id of ids)if(id){
+     state.models[id]??=colorOf(id)
+     control(shortName(id),id,'color',state.models)
+   }
    item('h4',tr('สีตามหมวด'),area)
    control(tr('แยกสีตามโฟลเดอร์'),'byFolder','checkbox')
    if(state.byFolder)for(const g of groups)control(g==='โฟลเดอร์หลัก'?tr(g):g,g,'color',state.groups)
