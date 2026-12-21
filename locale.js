@@ -150,6 +150,11 @@ MiniLM · เทียบชื่อและเนื้อหาช่วง�
 โหมดอ่าน · ปิดสคริปต์และสื่อภายนอก|Reader · Scripts and external media disabled|阅读模式 · 已禁用脚本与外部媒体|閲覧用 · スクリプトと外部メディアは無効|읽기 모드 · 스크립트 및 외부 미디어 차단|Lectura · Sin scripts ni contenido externo
 ไม่พบข้อความในไฟล์|No readable text|没有可读文本|テキストなし|읽을 텍스트 없음|Sin texto legible
 ค้นทั้ง Brain · ตัวอย่างผลลัพธ์ของ cachespark_recall|Search the entire Brain · Preview cachespark_recall|搜索整个 Brain · 预览 cachespark_recall|Brain 全体を検索 · cachespark_recall プレビュー|전체 Brain 검색 · cachespark_recall 미리보기|Buscar en todo el Brain · Vista previa de cachespark_recall
+⚡ อัตโนมัติ · ◆ คัดย่อ · ▤ เต็มไฟล์ · ◇ ไม่ทราบ|⚡ Auto · ◆ Excerpts · ▤ Full file · ◇ Unknown|⚡ 自动 · ◆ 摘录 · ▤ 全文 · ◇ 未知|⚡ 自動 · ◆ 抜粋 · ▤ 全文 · ◇ 不明|⚡ 자동 · ◆ 발췌 · ▤ 전체 · ◇ 알 수 없음|⚡ Auto · ◆ Extractos · ▤ Completo · ◇ Desconocido
+สะสม · เฉพาะการคัดย่อของเอเจนต์|All time · Agent retrievals only|累计 · 仅智能体检索|累計 · エージェント検索のみ|누적 · 에이전트 검색만|Histórico · Solo consultas de agentes
+นับเฉพาะการอ่านผ่าน CacheSpark · ไม่รวมพรีวิวและชุดทดสอบ|Tracked reads only · Excludes previews and benchmarks|仅统计已跟踪的读取，不含预览和测试|記録した読み取りのみ · プレビューとテストを除く|기록된 읽기만 · 미리보기 및 테스트 제외|Solo lecturas registradas · Sin vistas previas ni pruebas
+รายวัน · เวลาท้องถิ่น|By day · Local time|按天 · 当地时间|日別 · 現地時間|일별 · 현지 시간|Por día · Hora local
+ตั้งค่าตามโปรเจกต์ · ตรวจคำสั่งก่อนใช้ ไม่เขียนทับกฎเดิม|Per project · Review and merge these snippets with your existing rules.|按项目 · 请检查并合并现有规则|プロジェクトごとに確認し既存ルールと統合|프로젝트별로 검토 후 기존 규칙과 병합|Por proyecto · Revisa y combina con las reglas existentes
 เปิดเลือกภาษา|Choose language|选择语言|言語を選択|언어 선택|Elegir idioma`.split('\n').map(line=>{
  const words=line.split('|')
  return [words[0],words[column]]

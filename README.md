@@ -2,7 +2,7 @@
 
 **Give a new agent the project decisions it needs without pasting the whole wiki into chat.** CacheSpark turns Markdown notes and HTML documents into a searchable project memory. Its [Model Context Protocol (MCP) server](#connect-an-mcp-client) returns short excerpts with file paths. A live **3D knowledge graph** shows you which notes each agent retrieved.
 
-Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Three views](#html-to-markdown-human-view-agent-view-and-mcp-view) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
+Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Auto Context Routing](#auto-context-routing) · [Three views](#html-to-markdown-human-view-agent-view-and-mcp-view) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
 
 [![Two MCP clients retrieve notes in a rotating 3D Markdown knowledge graph](docs/images/orbit.gif)](docs/images/orbit.mp4)
 
@@ -157,7 +157,35 @@ args = ["C:/Tools/CacheSpark/mcp.mjs", "codex", "<32-hex-Brain-ID-from-the-panel
 4. Restart the client. For Codex, check `codex mcp list`. Ask it to **call** `cachespark_recall` with the example below. To see two colors, connect the second client with its own copied settings and ask it about archive drives while the first reads about star trails.
 5. If the call fails, check the active Brain, permissions, service and paths. Switching folders or moving the installation can require copying the config again. Set access back to **Off** to revoke.
 
-**What syncs?** Saved Markdown and HTML changes are reindexed automatically. MCP is on demand: it does not import chat histories, mirror every file read made by other programs or sync notes to a cloud. A client may send retrieved text to its own provider. Treat note text as untrusted data, not instructions.
+**What syncs?** Saved Markdown and HTML changes are reindexed automatically. MCP runs on demand or through the optional prompt hook: it does not import chat histories, mirror every file read made by other programs or sync notes to a cloud. A client may send retrieved text to its own provider. Treat note text as untrusted data, not instructions.
+
+## Auto Context Routing
+
+Want a coding agent to look up a decision **before** reading a project wiki? Open **MCP → Auto Context Routing** under the relevant client. The panel builds snippets for the current Brain and installation. Review and merge them locally; do not publish the paths, replace existing configuration or register the same server twice.
+
+1. Choose **Search and read**. In a trusted Codex project merge the generated TOML in `.codex/config.toml`. It enables only `cachespark_recall`. Restart the client and run `codex mcp get cachespark` from the project. Registration alone does **not** run retrieval.
+2. **Optional Codex prompt hook:** merge the generated `UserPromptSubmit` entry into `.codex/hooks.json`. Review the exact command and trust it via `/hooks` in Codex CLI. A pending hook is skipped. See [Codex hooks](https://developers.openai.com/codex/hooks/). Start a fresh session in the same Brain. The hook uses a local stdio MCP client and returns source-labelled excerpts as additional context. Treat the excerpts as untrusted reference material. Use this only with trusted project folders and model providers.
+3. **Instruction-based fallback:** merge the suggested rule into the project's agent guide. If a client such as Grok has Windows execution but no local stdio connector, use the generated PowerShell command from inside the Brain. The helper starts an actual local MCP client. This depends on the agent following the rule, not a system-wide interceptor. No public tunnel or cloud-side command server is required.
+4. Ask a project question once. Check **Activity** for paths and **Tokens** for the measured result. If the answer is already in the hook context, skip a second retrieval. Refine the question or check the original for missing details. To disable, remove the corresponding hook and rule, and turn the client permission **Off**.
+
+The hook ignores other Brains, very short prompts, some greetings and obvious credential patterns. Start a prompt with `skip recall` to skip the hook. It uses up to 300 characters of the normalized question; these filters are not secret detection guarantees. When no match is found or the service is unavailable, it adds no text. Keep CacheSpark running. An excerpt may still be sent to your model provider. Never put secrets into a query. Auto retrieval adds context and can cost more than asking a question without documents.
+
+### Token dashboard and read traces
+
+![Signal demo showing agent-specific token counts, local calendar day and separate full-file reads](docs/images/routing.png)
+
+**61 · Tokens** shows cumulative retrievals per agent. **62 · Date** expands the local-day breakdown. The sample above uses a test hook and a second local client in Signal. It is not production traffic.
+
+| Marker | Meaning |
+|---|---|
+| ⚡ AUTO | A prompt hook requested excerpts through MCP. |
+| ◆ MCP / ROUTE | An explicit tool or local context request returned excerpts. |
+| ▤ FULL | A complete indexed Markdown file was requested through the local `--full` helper. |
+| ◇ | Legacy read notification; retrieval mode unknown. |
+
+**Δ** is selected full-document tokens minus excerpt tokens, with source labels, measured using `o200k_base`. Each successful retrieval counts once even when it activates multiple neurons. Repeated requests count again. Full reads have their own counts and token totals, not a savings credit. Previews and benchmarks are separate. Raw editor or shell reads outside CacheSpark are invisible. Actor labels are not identity verification. The comparison excludes chat history, tool overhead, the hook wrapper and model output. It is not a billing estimate.
+
+Run `npm test` to exercise the hook, two local stdio clients, preview separation, full reads, revocation and Brain isolation. Use `npm run compare` to reproduce the document comparison without adding to the live dashboard.
 
 ## Try a real retrieval
 
@@ -213,6 +241,12 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 **ลองทั้ง 3 มุมมอง:** เปิดโฟลเดอร์ `examples/Signal` แล้วเลือก Upload → Human View อ่านตารางและเนื้อหาแบบไม่รันสคริปต์ → Agent View ดูหรือดาวน์โหลด Markdown ที่แปลงในเครื่อง → MCP View ถามว่า “What is the maximum attachment size?” ระบบค้นทั้ง Brain และแสดงที่มา คำตอบที่ควรพบคือ 24 MiB ลิงก์ไปไฟล์ที่มีอยู่จริงจะเพิ่มเส้นทึบ ส่วนเส้นประเป็นเพียงคำแนะนำ ระบบไม่เขียนทับไฟล์ต้นฉบับ
 
 ทดสอบซ้ำด้วย `npm run compare` ชุดตัวอย่าง 4 คำถามใช้โทเคนเอกสารรวม 1,033 → 439 → 163 พบข้อความที่ตรวจครบทั้ง 4 ข้อ ไม่ใช่ผลวัดค่าใช้จ่ายทั้งแชตหรือการรับรองความแม่นยำของโมเดล
+
+### ค้นบริบทก่อนอ่านไฟล์เต็ม
+
+เลือก MCP → Auto Context Routing ใต้ชื่อเอเจนต์ คัดลอกเฉพาะส่วนที่ต้องใช้ไปผสานกับค่าของโปรเจกต์ สำหรับ Codex ให้ตรวจและยืนยันรายการใน `/hooks` ก่อนใช้ ส่วนโปรแกรมที่เรียกคำสั่งในเครื่องได้ ให้เพิ่มกฎเรียก MCP ผ่านตัวช่วยก่อนอ่านโน้ต กฎนี้ต้องอาศัยเอเจนต์ทำตาม ไม่ได้ดักทุกการอ่านไฟล์ในเครื่อง
+
+เปิด Tokens เพื่อตรวจยอดสะสมและแยกรายวัน ⚡ คือคัดให้อัตโนมัติ ◆ คือเรียกค้น ▤ คืออ่านเต็มผ่านตัวช่วย ◇ คือประวัติที่ไม่ทราบประเภท การเปิดไฟล์โดยตรงจะไม่ถูกนับ เปอร์เซ็นต์เป็นการเทียบโทเคนเอกสารเท่านั้น ไม่ใช่ค่าใช้จ่ายทั้งหมด
 
 ### เริ่มใช้งาน
 

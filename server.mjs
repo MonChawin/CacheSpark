@@ -1,3 +1,4 @@
+import {upgrade,usage} from './usage.mjs'
 import {documentPath,reader} from './document.mjs'
 import http from 'node:http'
 import {solve} from './physics.mjs'
@@ -29,13 +30,14 @@ function openDatabase(){
  db=new DatabaseSync(path.join(home,brainKey+'.sqlite'))
  initNotes(db)
 db.exec('CREATE TABLE IF NOT EXISTS activity (seq INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER, kind TEXT, id TEXT, prev TEXT)')
-insert=db.prepare('INSERT INTO activity(ts,kind,id,prev) VALUES(?,?,?,?)')
+upgrade(db)
+insert=db.prepare('INSERT INTO activity(ts,kind,id,prev,source) VALUES(?,?,?,?,?)')
 }
 openDatabase()
 function history(){return db.prepare('SELECT * FROM activity ORDER BY seq DESC LIMIT 60').all()}
 let state=addNotes(db,scan(new Map(),base)),timer,sem,chunks,cards,stats=[],mode='loading',generation=0
 function weights(){return strength(db.prepare('SELECT * FROM activity ORDER BY seq DESC LIMIT 300').all())}
-function totals(){return db.prepare('SELECT count(*) AS calls, sum(original) AS original,sum(routed) AS routed FROM savings').get()}
+function totals(){return usage(db)}
 function intelligence(){
  return {brainKey,vaultKey:brainKey,mode,topics,permissions:permissions(),suggestions:sem?.suggestions||[],cardCount:cards.length,stats,totals:totals(),blocked:state.blocked}
 }
@@ -60,8 +62,8 @@ async function rebuild(){
  publish('intelligence',intelligence())
 }
 const clients=new Set()
-function record(kind,id,prev=''){
-  insert.run(Date.now(),kind,id,prev)
+function record(kind,id,prev='',source='local'){
+  insert.run(Date.now(),kind,id,prev,source)
   db.exec('DELETE FROM activity WHERE seq <= (SELECT MAX(seq)-300 FROM activity)')
 }
 function snapshot(){return {...intelligence(),weights:weights(),brain,vault:brain,brainKey,positions:state.positions,welcome:base===empty,home:base===first,nodes:state.nodes,edges:state.edges,history:history()}}
@@ -115,8 +117,11 @@ const server=http.createServer(async(req,res)=>{
   let raw=''
   req.setEncoding('utf8')
   for await(const part of req){raw+=part;if(raw.length>4096)return fail(413)}
-  const {q,id,log,agent,key,action,name,level,text}=JSON.parse(raw)
+  const {q,id,log,agent,key,action,name,level,text,source}=JSON.parse(raw)
   if(key!==brainKey)return fail(409)
+  if(url==='/routing'&&!local&&agents.includes(agent)){
+    return json({runtime:process.execPath,script:path.join(dir,'auto.mjs'),server:path.join(dir,'mcp.mjs'),key:brainKey})
+  }
   if(url==='/client'&&!local&&agents.includes(agent)){
     return json({mcpServers:{['cachespark-'+agent]:{command:process.execPath,args:[path.join(dir,'mcp.mjs'),agent,brainKey]}}})
   }
@@ -139,7 +144,13 @@ const server=http.createServer(async(req,res)=>{
   if(url==='/recall'){
     if(!local||!can(agent))return fail(403)
     if(req.headers.origin||req.headers['sec-fetch-site']||key!==brainKey||!agents.includes(agent)||!state.files.has(id))return fail(403)
-    record(agent,id)
+    const full=source==='full'&&/\.md$/i.test(id)
+    if(full){
+      const size=tokens('--- '+id+' ---\n'+state.files.get(id).raw)
+      db.prepare('INSERT INTO full_reads VALUES(?,?,?)').run(Date.now(),agent,size)
+    }
+    record(agent,id,'',full?'full':'legacy')
+    if(full)publish('intelligence',intelligence())
     const items=history()
     publish('recall',{brainKey,vaultKey:brainKey,entry:items[0],history:items,weights:weights()})
     return json({ok:true})
@@ -175,7 +186,7 @@ const server=http.createServer(async(req,res)=>{
     if(result.ids.length){
       db.prepare('INSERT INTO savings VALUES(?,?,?,?,?)').run(Date.now(),client?agent:'preview',result.before,result.after,result.ids.length)
       if(client)for(const id of result.ids){
-        record(agent,id)
+        record(agent,id,'',source==='auto'?'auto':source==='mcp'?'mcp':'route')
         const items=history()
         publish('recall',{brainKey,vaultKey:brainKey,entry:items[0],history:items,weights:weights()})
       }

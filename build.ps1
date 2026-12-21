@@ -16,7 +16,7 @@ $forms = "$dir\Microsoft.Web.WebView2.WinForms.dll"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /win32icon:CacheSpark.ico /target:winexe /platform:x64 "/out:$dir\CacheSpark.exe" "/reference:$core" "/reference:$forms" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll Desktop.cs
 if ($LASTEXITCODE) {throw 'Compile failed'}
 Copy-Item -LiteralPath (Get-Command node.exe).Source -Destination "$dir/node.exe"
-Copy-Item -Path 'index.html','cachespark.svg','CacheSpark.ico','screen.css','main.js','locale.js','appearance.js','insights.js','neuron.js','package*.json','server.mjs','settings.mjs','semantics.mjs','memory.mjs','physics.mjs','indexer.mjs','document.mjs','compare.mjs','brain.mjs','organize.mjs','launch.mjs','mcp.mjs','benchmark.mjs','model.mjs','LICENSE','README.md' -Destination $dir
+Copy-Item -Path 'index.html','cachespark.svg','CacheSpark.ico','screen.css','main.js','locale.js','appearance.js','insights.js','neuron.js','package*.json','server.mjs','settings.mjs','semantics.mjs','memory.mjs','physics.mjs','indexer.mjs','document.mjs','compare.mjs','brain.mjs','organize.mjs','launch.mjs','mcp.mjs','auto.mjs','usage.mjs','benchmark.mjs','model.mjs','LICENSE','README.md' -Destination $dir
 foreach($folder in @('node_modules','models','docs','examples')){
  if (!(Test-Path $folder)){throw "Missing $folder"}
  robocopy $folder "$dir\$folder" /E /XD .cachespark /NFL /NDL /NJH /NJS /NP | Out-Null

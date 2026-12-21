@@ -132,8 +132,11 @@ function folders(){
  }
 }
 const verbs={codex:tr('Codex อ่าน'),grok:tr('Grok อ่าน'),open:tr('เปิดในกราฟ'),edit:tr('แก้ไข'),move:tr('ย้ายหรือเปลี่ยนชื่อ'),delete:tr('ลบ'),add:tr('เพิ่ม')}
+const badge=e=>({auto:'⚡ AUTO',mcp:'◆ MCP',route:'◆ ROUTE',full:'▤ FULL',legacy:'◇'}[e.source]||'')
+const eventTitle=e=>[verbs[e.kind]||'MCP',badge(e)].filter(Boolean).join(' · ')
 function history(){
  show('history','ACTIVITY  /  LOCAL')
+ item('p',tr('⚡ อัตโนมัติ · ◆ คัดย่อ · ▤ เต็มไฟล์ · ◇ ไม่ทราบ'))
  item('p',tr('การอ่านผ่านตัวเชื่อม AI การเปิดในกราฟ และการเปลี่ยนไฟล์'))
  const live=graph.history.filter(e=>map.has(e.id)).slice(0,8).reverse()
  if(live.length>1)row(tr('▷ เล่นย้อนหลัง')+' '+live.length+' '+tr('เหตุการณ์'),tr('ฉายบนกราฟปัจจุบัน'),()=>{
@@ -142,12 +145,12 @@ function history(){
    live.forEach((e,i)=>setTimeout(()=>{
      if(seq!==token||!all)return
      if(!brain.highlight(e.id,e.kind))brain.flash([e.id])
-     toast((verbs[e.kind]||'MCP')+' · '+e.id)
+     toast(eventTitle(e)+' · '+e.id)
    },1800*i))
  })
  if(!graph.history.length)item('p',tr('ยังไม่มีกิจกรรมตั้งแต่เปิดใช้งาน'))
  for(const e of graph.history){
-   row((verbs[e.kind]||'MCP')+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>choose(e.id):null)
+   row(eventTitle(e)+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>choose(e.id):null)
  }
 }
 const actors=['codex','grok']
@@ -158,8 +161,9 @@ function trace(e,signal=true){
  const when=new Date(e.ts).toLocaleTimeString(lang)
  recent.set(e.kind,e)
  el.disabled=!map.has(e.id)
- el.title=e.id+' · '+when
- el.querySelector('span').textContent=when+' · '+(map.get(e.id)?.name||e.id)
+ el.dataset.source=e.source||'legacy'
+ el.title=badge(e)+' · '+e.id+' · '+when
+ el.querySelector('span').textContent=badge(e)+' · '+when+' · '+(map.get(e.id)?.name||e.id)
  el.onclick=()=>{choose(e.id);brain.highlight(e.id,e.kind)}
  el.classList.toggle('hot',signal)
  if(signal){
@@ -167,7 +171,7 @@ function trace(e,signal=true){
       all=true;refresh(false)
       for(const other of recent.values())if(Date.now()-other.ts<14000)brain.highlight(other.id,other.kind)
    }
-   toast((verbs[e.kind]||'MCP')+' · '+e.id)
+   toast(eventTitle(e)+' · '+e.id)
  }
 }
 setInterval(()=>{for(const e of recent.values())if(Date.now()-e.ts>14000)$('#'+e.kind).classList.remove('hot')},1000)
@@ -225,7 +229,7 @@ stream.addEventListener('graph',e=>{
    all=!graph.nodes.some(n=>n.id==='HANDOFF.md');current='HANDOFF.md'
    for(const actor of actors){
      const el=$('#'+actor)
-     el.disabled=true;el.classList.remove('hot');el.title=''
+     el.disabled=true;el.classList.remove('hot');el.title='';delete el.dataset.source
      el.querySelector('span').textContent=tr('รอการอ่าน')
    }
  }

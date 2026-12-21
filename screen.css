@@ -146,3 +146,10 @@ article.glass.reading{width:min(570px,94vw)}
 #info pre.md{padding:16px;overflow:auto;font:13px/1.65 Consolas,monospace;color:#c9e2f7}
 .reading #info textarea{min-height:64px}
 @media(max-width:500px){.viewTabs button{font-size:11px;padding-inline:1px}}
+.agent[data-source=full]:before{border-radius:1px;background:none;border:2px solid var(--ink)}
+.agent[data-source=auto]:before{border-radius:0;transform:rotate(45deg)}
+.agentUsage{display:grid;grid-template-columns:1fr auto;align-items:center;padding:11px 13px;background:#0e2136;border:var(--border);border-radius:10px;margin:7px 0}
+.agentUsage b{font-size:13px;font-weight:600}.agentUsage strong{color:#8eead9}
+.agentUsage small{grid-column:1/-1;color:#a9c1d8;font-size:12px;margin-top:5px}
+#info details summary{cursor:pointer}
+#info details pre{background:#081628;padding:10px;border-radius:8px;color:#bceaff}
