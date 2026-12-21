@@ -1,6 +1,6 @@
 import {languageMenu,lang,tr} from './locale.js'
 import {installAppearance} from './appearance.js'
-import {connectors,traceKey,shortName} from './identity.js'
+import {connectors,traceKey,shortName,readKey,traceGroups} from './identity.js'
 languageMenu()
 import {install,contextForm} from './insights.js'
 import * as brain from './neuron.js'
@@ -165,23 +165,74 @@ function history(){
    }:null)
  }
 }
-const recent=new Map(),buttons=new Map(),list=$('#traceList')
+const recent=new Map(),list=$('#traceList')
+let available=[],traceFrame
 function glow(e,ts){
  return Object.hasOwn(connectors,e.kind)&&brain.highlight(e.id,traceKey(e),ts,theme.ink(e.model,e.kind))
 }
-function buttonFor(e){
- const key=traceKey(e),program=e.program||connectors[e.kind]
- if(buttons.has(key))return buttons.get(key)
- const el=item('button','',list)
- el.disabled=true;el.className='agent';el.dataset.actor=e.kind;el.dataset.model=e.model||''
- el.style.setProperty('--ink',theme.ink(e.model,e.kind))
- item('b',e.model?shortName(e.model):program,el)
- if(e.model)item('small',program,el)
- item('span',e.last?new Date(e.last).toLocaleString(lang):tr('รอการอ่าน'),el)
- el.title=[e.model,program].filter(Boolean).join(' · ')
- buttons.set(key,el)
- return el
+function paintTraces(){
+ cancelAnimationFrame(traceFrame)
+ traceFrame=requestAnimationFrame(()=>{
+   const fragment=document.createDocumentFragment()
+   const groups=traceGroups([...recent.values()].reverse(),graph.totals.traces,available)
+   const focused=document.activeElement?.dataset.read
+   let restore
+   for(const [program,models] of groups){
+     const group=item('div','',fragment)
+     group.className='traceGroup'
+     const named=[...models.values()].filter(m=>m.model)
+     const single=named.length===1?named[0]:null
+     const header=item('b',program,group)
+     header.title=program
+     const tint=(el,m)=>{
+       el.classList.add('agent');el.dataset.actor=m.kind;el.dataset.model=m.model
+       el.style.setProperty('--ink',theme.ink(m.model,m.kind))
+     }
+     if(single){
+       const label=item('span',' · '+displayModel(single.model),header)
+       label.title=single.model
+       tint(label,single)
+     }else if(!named.length)tint(header,models.get(''))
+     for(const m of models.values()){
+       const name=m.model?displayModel(m.model):tr('ไม่ระบุรุ่น')
+       if(named.length>1){
+         const sub=item('div',name,group)
+         sub.title=m.model||name;tint(sub,m)
+       }
+       if(!m.channels.size){
+         const status=m.last?new Date(m.last).toLocaleString(lang):
+           m.ready===undefined?tr('รอการอ่าน'):m.ready?tr('พร้อม · ยังไม่มีการอ่าน'):tr('ติดตั้งแล้ว · ยังไม่มีการอ่าน')
+         item('small',single&&!m.model?name+' · '+status:status,group)
+       }
+       for(const e of m.channels.values()){
+         const when=new Date(e.ts).toLocaleTimeString(lang)
+         const el=item('button','',group)
+         tint(el,m)
+         el.disabled=!map.has(e.id)
+         el.dataset.read=readKey(e)
+         if(el.dataset.read===focused)restore=el
+         el.title=[program,e.model||name,badge(e),e.id,when].join(' · ')
+         el.setAttribute('aria-label',el.title)
+         item('strong',badge(e)||'◇',el)
+         item('span',map.get(e.id)?.name||e.id,el)
+         item('time',when,el)
+         if(single&&!e.model)item('small',name,el)
+         el.onclick=()=>{choose(e.id);glow(e)}
+         if(Date.now()-e.ts<14000){
+           el.classList.add('hot')
+           el.dataset.until=e.ts+14000
+         }
+       }
+     }
+   }
+   list.replaceChildren(fragment)
+   restore?.focus({preventScroll:true})
+ })
 }
+const displayModel=id=>shortName(id).replace(/^gpt\b/i,'GPT').replace(/\b[a-z]/g,c=>c.toUpperCase())
+setInterval(()=>{
+ for(const el of list.querySelectorAll('.hot'))if(Date.now()>Number(el.dataset.until))el.classList.remove('hot')
+},1000)
 $('#traceStats').onclick=()=>$('#metrics').click()
 document.addEventListener('magnitude-models',e=>showCatalog(e.detail))
 async function catalog(){
@@ -191,42 +242,23 @@ async function catalog(){
  showCatalog(r.models)
 }
 function showCatalog(models){
- const ids=new Set(models.map(m=>m.id))
- const previous=new Set(graph.totals.traces.map(traceKey))
- for(const [key,el] of buttons){
-   if(el.dataset.actor==='magnitude'&&!ids.has(el.dataset.model)&&!previous.has(key)&&!recent.has(key)){
-     el.remove();buttons.delete(key)
-   }
- }
- for(const m of models){
-   const e={kind:'magnitude',model:m.id,program:'Magnitude'}
-   const el=buttonFor(e)
-   if(!recent.has(traceKey(e))&&!previous.has(traceKey(e))){
-     el.querySelector('span').textContent=m.ready?tr('พร้อม · ยังไม่มีการอ่าน'):tr('ติดตั้งแล้ว · ยังไม่มีการอ่าน')
-   }
- }
+ available=models
+ paintTraces()
 }
 function trace(e,signal=true){
  if(!Object.hasOwn(connectors,e.kind))return
- const el=buttonFor(e)
- list.prepend(el)
- if(signal)list.scrollTo(0,0)
- const when=new Date(e.ts).toLocaleTimeString(lang)
- recent.set(traceKey(e),e)
- el.disabled=!map.has(e.id)
- el.dataset.source=e.source||'legacy'
- el.title=[e.model,e.program,badge(e),e.id,when].filter(Boolean).join(' · ')
- el.querySelector('span').textContent=badge(e)+' · '+when+' · '+(map.get(e.id)?.name||e.id)
- el.onclick=()=>{choose(e.id);glow(e)}
- el.classList.toggle('hot',signal)
+ const key=readKey(e)
+ recent.delete(key)
+ recent.set(key,e)
+ paintTraces()
  if(signal){
+   list.scrollTo(0,0)
    if(!glow(e)){
       all=true;refresh(false)
    }
    toast(eventTitle(e)+' · '+e.id)
  }
 }
-setInterval(()=>{for(const [key,e] of recent)if(Date.now()-e.ts>14000)buttons.get(key)?.classList.remove('hot')},1000)
 const brainPicker=$('#brainPicker')
 const ticket=location.hash.match(/^#connect=([a-f0-9]{36})$/)?.[1]
 async function reviewProject(){
@@ -308,9 +340,7 @@ stream.addEventListener('graph',e=>{
  if(first){
    recent.clear();hide();queryId++;hits.hidden=true;input.value=''
    all=!graph.nodes.some(n=>n.id==='HANDOFF.md');current='HANDOFF.md'
-   buttons.clear();list.replaceChildren()
-   for(const e of graph.totals.traces||[])buttonFor(e)
-   for(const kind of ['codex','grok'])buttonFor({kind})
+   available=[];list.replaceChildren()
    catalog()
  }
  if(first&&!ticket&&(graph.welcome||['brains','libraries','vaults'].some(k=>new URLSearchParams(location.search).has(k)))&&!brainPicker.open){
@@ -323,11 +353,16 @@ stream.addEventListener('graph',e=>{
  insights()
  if(!graph.nodes.length)$('#subtitle').textContent=tr('ยังไม่มีโน้ต · เพิ่มไฟล์ .md / .html / .htm ในโฟลเดอร์นี้')
  const latest=new Map()
- for(const e of graph.history)if(Object.hasOwn(connectors,e.kind)&&!latest.has(traceKey(e)))latest.set(traceKey(e),e)
+ for(const entry of graph.history){
+   const key=readKey(entry)
+   if(Object.hasOwn(connectors,entry.kind)&&!latest.has(key))latest.set(key,entry)
+ }
  for(const entry of [...latest.values()].reverse()){
-   if(recent.get(traceKey(entry))?.seq===entry.seq)continue
+   const prior=recent.get(readKey(entry))
+   if(prior&&prior.seq>=entry.seq)continue
    trace(entry,first&&Date.now()-entry.ts<14000)
  }
+ paintTraces()
  if(!first){
    if(side==='note')details(false)
    if(side==='history')history()

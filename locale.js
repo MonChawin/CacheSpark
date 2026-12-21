@@ -5,6 +5,7 @@ export const lang=Object.hasOwn(names,chosen)?chosen:'en'
 const column=Object.keys(names).indexOf(lang)
 const strings=new Map(`ค้นหาโน้ตใน Brain นี้|Search this Brain|搜索笔记|ノートを検索|노트 검색|Buscar notas
 โปรแกรมและโมเดล|Apps and models|应用和模型|アプリとモデル|앱 및 모델|Apps y modelos
+ไม่ระบุรุ่น|Model not reported|未提供模型|モデル未指定|모델 미지정|Modelo sin especificar
 แยกตามโมเดล|By model|按模型|モデル別|모델별|Por modelo
 แยกตามโปรแกรม|By app|按应用|アプリ別|앱별|Por aplicación
 ค้นหาโมเดล|Find a model|查找模型|モデルを検索|모델 검색|Buscar modelo

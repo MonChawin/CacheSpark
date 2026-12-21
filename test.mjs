@@ -2,7 +2,7 @@ import {convert} from './document.mjs'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {upgrade,usage,saveRoute} from './usage.mjs'
-import {identity} from './identity.js'
+import {identity,traceGroups,readKey,traceKey} from './identity.js'
 import {parseAnswer} from './magnitude.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,6 +12,25 @@ import {setTimeout as sleep} from 'node:timers/promises'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js'
 
+{
+ const auto={kind:'codex',program:'Codex',model:'gpt-6.3-astra',source:'auto',id:'one.md'}
+ const mcp={kind:'codex',source:'mcp',id:'two.md'}
+ const grouped=traceGroups([mcp,auto,{...auto,id:'old.md'},{kind:'open'}])
+ assert.deepEqual([...grouped.keys()],['Codex','Grok'])
+ const codex=grouped.get('Codex')
+ assert.equal(codex.get('').channels.get('mcp'),mcp)
+ assert.equal(codex.get(auto.model).channels.get('auto'),auto)
+ assert.notEqual(traceKey(auto),traceKey(mcp))
+ const tagged={...auto,source:'mcp'}
+ assert.notEqual(readKey(auto),readKey(tagged))
+ const many=Array.from({length:500},(_,i)=>({...auto,model:'vendor/m-'+i}))
+ const all=traceGroups([auto,tagged,...many,{...auto,program:'Other'}],[{...auto,last:42}],[{id:'local/test',ready:true}])
+ assert.equal(all.get('Codex').size,501)
+ assert.equal(all.get('Codex').get(auto.model).channels.size,2)
+ assert.equal(all.get('Other').size,1)
+ assert.equal(all.get('Magnitude').get('local/test').channels.size,0)
+ console.log('PASS: grouped program traces, anonymous reads, independent channels and 500 model IDs')
+}
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'cachespark-local-'))
 process.env.CACHESPARK_DATA=path.join(root,'settings')
 process.env.CACHESPARK_PORT='18966'

@@ -188,7 +188,9 @@ This copies the bundle to `~/.codex/plugins/cachespark`, merges the entry into `
 
 ## Multi-model Memory Trace and Magnitude
 
-**Memory Trace** separates the calling program from the model. For example, one local model used through two clients can have two trace rows but one model total. Click a read to jump to its source. **Tokens** lets you search model IDs and compare retrieval counts, full reads and estimated context saved. Older events without a model stay under their original client; CacheSpark doesn't guess from the model that's loaded now.
+**Memory Trace** groups reads by program. For example, **Codex · GPT 6.3 Astra** can show both **⚡ AUTO** and **◆ MCP**. Click either line to open its latest source. If a program reports multiple models, each gets its own subheading and color. A read without a model ID stays with the program, marked **Model not reported** when shown alongside named models. CacheSpark never assigns it to the most recently used model.
+
+Grouping only changes the display. **Activity** retains individual events, and **Tokens** lets you search model IDs and compare retrieval counts, full reads and estimated context saved. The same model used by two programs still has one model total.
 
 There is no model allowlist. New model IDs get a repeatable color; DeepSeek defaults to blue and Muse Glimmer to violet. Customize them in **Appearance**. Colors can repeat, so use the full ID in the tooltip to distinguish similar models. Model labels do not grant access or prove identity. The regression suite checks 500 synthetic IDs without running any model.
 
@@ -318,7 +320,7 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 
 ### แยกโมเดลใน Memory Trace และถามผ่าน Magnitude
 
-ไม่จำกัดรายชื่อรุ่น โมเดลที่ส่งรหัสมาจะมีสีและชื่อแยกจากโปรแกรมที่ใช้ กดรายการที่อ่านแล้วเพื่อดูต้นทาง เปลี่ยนสีได้ใน **Appearance** และค้นรหัสรุ่นใน **Tokens** เพื่อดูจำนวนครั้งและบริบทที่ประหยัดโดยประมาณ ถ้าโปรแกรมไม่ส่งชื่อรุ่น จะแสดงชื่อโปรแกรมโดยไม่เดา
+**Memory Trace** รวมรายการตามโปรแกรม เช่น **Codex · GPT 6.3 Astra** กด **⚡ AUTO** หรือ **◆ MCP** เพื่อเปิดโน้ตล่าสุดของแต่ละช่องทางได้เลย ถ้าใช้หลายรุ่นในโปรแกรมเดียวกัน จะแยกชื่อและสีตามรหัสที่ได้รับ ไม่จำกัดรายชื่อรุ่น ถ้าไม่ส่งรหัสมาจะขึ้น **ไม่ระบุรุ่น** เมื่อแสดงร่วมกับรุ่นอื่น โดยไม่นับยอดให้โมเดลใดแทน เปลี่ยนสีได้ใน **Appearance** และค้นรหัสรุ่นใน **Tokens** เพื่อดูจำนวนครั้งและบริบทที่ประหยัดโดยประมาณ
 
 บน Windows ให้โหลดโมเดลใน Magnitude ก่อน แล้วเลือก **MCP → Magnitude → Search and read** ใน Brain ที่ต้องการ (ค่าเริ่มต้นปิด อ่านอย่างเดียว) กด **Magnitude** ใต้ Memory Trace แล้วเลือกรุ่นที่พร้อมเพื่อถามจากโน้ต สถานะ **Installed / Ready** ไม่ใช่หลักฐานว่าอ่านข้อมูลแล้ว ระบบไม่ดักแชทอื่น ไม่ส่งคำถามเอง และจะไม่ส่งงานเมื่อพบว่าเครื่องกำลังประมวลผลหรือตรวจสถานะไม่ได้ ระหว่างรอคำตอบอย่าเริ่มงานซ้อนจากอีกโปรแกรม
 
