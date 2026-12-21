@@ -1,0 +1,14 @@
+node_modules/
+models/
+.build/
+dist/
+*.sqlite*
+.env*
+*.log
+*.zip
+.DS_Store
+.neural-*/
+.cachespark/
+output/
+.playwright-cli/
+client.key

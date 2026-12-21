@@ -1,0 +1,257 @@
+import {languageMenu,lang,tr} from './locale.js'
+import {installAppearance} from './appearance.js'
+languageMenu()
+import {install} from './insights.js'
+import * as brain from './neuron.js'
+const $=s=>document.querySelector(s)
+let layer=true,graph,map,current='HANDOFF.md',all=false,side='',seq=0,notice,delay,queryId=0
+const panel=$('article'),info=$('#info'),hits=$('#hits'),input=$('input')
+const post=(path,body)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,key:graph?.brainKey})}).then(r=>r.ok?r.json():[])
+function item(t,txt,where=info){
+ const el=document.createElement(t);el.textContent=txt;where.append(el);return el
+}
+function row(title,sub,fn,where=info){
+ const el=item('button',title,where);el.className='row'
+ if(sub)item('small',sub,el)
+ if(fn)el.onclick=fn;else el.disabled=true
+ return el
+}
+function show(type,name){
+ seq++;side=type;panel.hidden=false;info.replaceChildren();panel.scrollTop=0;$('#kind').textContent=name
+}
+function hide(){seq++;side='';panel.hidden=true}
+function toast(msg){$('#toast').textContent=msg;$('#toast').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('#toast').hidden=true,3400)}
+function refresh(keep=false,changed=[]){
+ const data=graph.nodes.map(n=>({...n,xyz:graph.positions[n.id],adj:new Set(),in:[],out:[]}))
+ map=new Map(data.map(n=>[n.id,n]))
+ for(const [a,b] of graph.edges){
+   map.get(a).adj.add(b);map.get(a).out.push(b)
+   map.get(b).adj.add(a);map.get(b).in.push(a)
+ }
+ data.forEach(n=>n.degree=n.adj.size)
+ if(!map.has(current))current=map.has('HANDOFF.md')?'HANDOFF.md':data[0]?.id
+ const n=map.get(current)
+ $('#count').textContent=data.length;$('#links').textContent=graph.edges.length
+ $('#title').textContent=all?graph.brain:n?.id==='HANDOFF.md'?'HANDOFF':n?.name||'–'
+ const extras=layer?graph.suggestions.filter(e=>all||e.a===current||e.b===current).length:0
+ $('#subtitle').textContent=(all?data.length+' '+tr('โน้ต ·')+' '+graph.edges.length+' '+tr('ลิงก์'):(n?.degree||0)+' '+tr('โน้ตที่เชื่อมโยง'))+(extras?' · '+extras+' '+tr('เส้น AI'):'')
+ $('#focus').classList.toggle('active',!all);$('#all').classList.toggle('active',all)
+ brain.render(data,all?null:current,graph.edges,choose,keep,changed,layer?graph.suggestions:[])
+ brain.reinforce(graph.weights)
+ for(const e of recent.values())if(Date.now()-e.ts<14000)brain.highlight(e.id,e.kind,e.ts)
+}
+function choose(id){
+ if(!map?.has(id))return
+ hits.hidden=true;input.value='';queryId++;input.blur()
+ current=id;all=false;refresh(false,[id]);details(true)
+}
+async function details(log){
+ const n=map.get(current)
+ if(!n)return
+ show('note','NOTE  /  '+(n.group==='โฟลเดอร์หลัก'?tr(n.group):n.group))
+ const s=seq
+ item('h2',n.heading);item('p',n.id)
+ item('p',tr('น้ำหนักการอ่าน')+' '+Math.round(100*(graph.weights[n.id]||0))+' '+tr('/ 100 · ลดครึ่งทุก 7 วัน'))
+ if(n.agent){
+   item('p',tr('บันทึกผ่าน MCP ·')+' '+n.agent)
+   const forget=item('button',tr('ลบความจำนี้ออกจาก CacheSpark'))
+   forget.className='danger'
+   forget.onclick=async()=>{
+     if(!confirm(tr('ลบความจำนี้จากฐานข้อมูลในเครื่อง?')))return
+     if((await post('/forget',{id:n.id})).ok){hide();all=true;refresh()}
+   }
+ }else{
+   const copy=item('button',tr('คัดลอกพาธของโน้ต'))
+   copy.className='row'
+   copy.onclick=async()=>{
+     try{await navigator.clipboard.writeText(n.id);toast(tr('คัดลอกพาธใน Brain แล้ว'))}
+     catch{toast(tr('เลือกพาธใต้ชื่อโน้ตเพื่อคัดลอกได้เลย'))}
+   }
+ }
+ const box=item('div','')
+ for(const [label,ids] of [[tr('ลิงก์ออก'),n.out],[tr('ลิงก์เข้า'),n.in]]){
+   item('h4',label+' · '+ids.length)
+   for(const id of ids)row(map.get(id).name,id,()=>choose(id))
+ }
+ const near=graph.suggestions.filter(p=>p.a===n.id||p.b===n.id)
+ if(near.length)item('h4',tr('เส้น AI · วิเคราะห์จากเนื้อหา'))
+ for(const p of near){
+   const id=p.a===n.id?p.b:p.a
+   row(map.get(id).name,tr('ความคล้าย')+' '+p.score.toFixed(3),()=>choose(id))
+ }
+ const lines=await post('/note',{id:n.id,log})
+ if(s===seq)for(const line of lines.filter(x=>x!==n.heading).slice(0,3))item('p',line,box)
+}
+function folders(){
+ show('folders','BRAIN  /  FOLDERS')
+ for(const group of new Set(graph.nodes.map(n=>n.group))){
+   const notes=graph.nodes.filter(n=>n.group===group)
+   row((group==='โฟลเดอร์หลัก'?tr(group):group)+' · '+notes.length,'',()=>{
+     show('list',group==='โฟลเดอร์หลัก'?tr(group):group);row(tr('← ทุกโฟลเดอร์'),'',folders)
+     for(const n of notes)row(n.name,n.id,()=>choose(n.id))
+   })
+ }
+}
+const verbs={codex:tr('Codex อ่าน'),grok:tr('Grok อ่าน'),open:tr('เปิดในกราฟ'),edit:tr('แก้ไข'),move:tr('ย้ายหรือเปลี่ยนชื่อ'),delete:tr('ลบ'),add:tr('เพิ่ม')}
+function history(){
+ show('history','ACTIVITY  /  LOCAL')
+ item('p',tr('การอ่านผ่านตัวเชื่อม AI การเปิดในกราฟ และการเปลี่ยนไฟล์'))
+ const live=graph.history.filter(e=>map.has(e.id)).slice(0,8).reverse()
+ if(live.length>1)row(tr('▷ เล่นย้อนหลัง')+' '+live.length+' '+tr('เหตุการณ์'),tr('ฉายบนกราฟปัจจุบัน'),()=>{
+   all=true;hide();refresh()
+   const token=seq
+   live.forEach((e,i)=>setTimeout(()=>{
+     if(seq!==token||!all)return
+     if(!brain.highlight(e.id,e.kind))brain.flash([e.id])
+     toast((verbs[e.kind]||'MCP')+' · '+e.id)
+   },1800*i))
+ })
+ if(!graph.history.length)item('p',tr('ยังไม่มีกิจกรรมตั้งแต่เปิดใช้งาน'))
+ for(const e of graph.history){
+   row((verbs[e.kind]||'MCP')+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>choose(e.id):null)
+ }
+}
+const actors=['codex','grok']
+const recent=new Map()
+function trace(e,signal=true){
+ if(!actors.includes(e.kind))return
+ const el=$('#'+e.kind)
+ const when=new Date(e.ts).toLocaleTimeString(lang)
+ recent.set(e.kind,e)
+ el.disabled=!map.has(e.id)
+ el.title=e.id+' · '+when
+ el.querySelector('span').textContent=when+' · '+(map.get(e.id)?.name||e.id)
+ el.onclick=()=>{choose(e.id);brain.highlight(e.id,e.kind)}
+ el.classList.toggle('hot',signal)
+ if(signal){
+   if(!brain.highlight(e.id,e.kind)){
+      all=true;refresh(false)
+      for(const other of recent.values())if(Date.now()-other.ts<14000)brain.highlight(other.id,other.kind)
+   }
+   toast((verbs[e.kind]||'MCP')+' · '+e.id)
+ }
+}
+setInterval(()=>{for(const e of recent.values())if(Date.now()-e.ts>14000)$('#'+e.kind).classList.remove('hot')},1000)
+const brainPicker=$('#brainPicker')
+$('#brain').onclick=()=>{
+ if(!graph)return
+ $('#feedback').textContent=''
+ $('#activeBrain').textContent=tr('Brain ปัจจุบัน ·')+' '+graph.brain
+ $('#returnHome').hidden=graph.home
+ brainPicker.showModal()
+}
+$('#stay').onclick=$('#dismiss').onclick=()=>brainPicker.close()
+async function changeBrain(action){
+ const buttons=brainPicker.querySelectorAll('button')
+ buttons.forEach(b=>b.disabled=true)
+ $('#feedback').textContent=action==='home'?tr('กำลังเปิด…'):tr('เลือกโฟลเดอร์ในหน้าต่าง Windows…')
+ try{
+   const res=await post('/brain',{action,name:$('#newName').value.trim()})
+   if(res.ok){brainPicker.close();$('#newName').value=''}
+   else $('#feedback').textContent=res.cancelled?tr('ยกเลิกแล้ว'):tr('เปิดไม่ได้ โปรดตรวจชื่อซ้ำและสิทธิ์ของโฟลเดอร์')
+ }catch{$('#feedback').textContent=tr('เชื่อมต่อบริการไม่ได้')}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('#returnHome').onclick=()=>changeBrain('home')
+$('#openBrain').onclick=()=>changeBrain('open')
+$('#newBrain').onsubmit=e=>{e.preventDefault();changeBrain('create')}
+$('#layer').onclick=()=>{
+ layer=!layer;$('#layer').setAttribute('aria-pressed',String(layer));$('#layer').classList.toggle('on',layer)
+ refresh(true)
+}
+const insights=install({$,data:()=>graph,side:()=>side,show,choose,post,row,item,brain,info,overview:()=>{all=true;refresh()}})
+const theme=installAppearance({$,brain,show,info,item,hide,data:()=>graph,side:()=>side,toast,refresh})
+const stream=new EventSource('/events')
+stream.addEventListener('intelligence',e=>{
+ const change=JSON.parse(e.data)
+ if(graph?.brainKey!==change.brainKey)return
+ const redraw=JSON.stringify(graph.suggestions)!==JSON.stringify(change.suggestions)
+ Object.assign(graph,change)
+ if(redraw){
+   refresh(true)
+   for(const entry of recent.values())if(Date.now()-entry.ts<14000)brain.highlight(entry.id,entry.kind)
+   if(side==='note')details(false)
+ }
+ insights()
+})
+function applyWeights(w){if(graph){graph.weights=w;brain.reinforce(w)}}
+stream.addEventListener('weights',e=>applyWeights(JSON.parse(e.data)))
+stream.addEventListener('graph',e=>{
+ const next=JSON.parse(e.data),first=!graph||graph.brainKey!==next.brainKey
+ graph=next
+ theme(first)
+ $('#brainName').textContent=graph.brain
+ if(first){
+   recent.clear();hide();queryId++;hits.hidden=true;input.value=''
+   all=!graph.nodes.some(n=>n.id==='HANDOFF.md');current='HANDOFF.md'
+   for(const actor of actors){
+     const el=$('#'+actor)
+     el.disabled=true;el.classList.remove('hot');el.title=''
+     el.querySelector('span').textContent=tr('รอการอ่าน')
+   }
+ }
+ if(first&&(graph.welcome||['brains','libraries','vaults'].some(k=>new URLSearchParams(location.search).has(k)))&&!brainPicker.open){
+   window.history.replaceState(null,'','/')
+   $('#brain').click()
+ }
+ $('#status').textContent='LIVE';$('#status').className='ready'
+ for(const c of graph.changes||[])if(c.prev===current)current=c.id
+ refresh(!first,(graph.changes||[]).map(c=>c.id))
+ insights()
+ if(!graph.nodes.length)$('#subtitle').textContent=tr('ยังไม่มีโน้ต · เพิ่มไฟล์ .md ในโฟลเดอร์นี้')
+ for(const actor of actors){
+   const entry=graph.history.find(e=>e.kind===actor)
+   if(entry)trace(entry,first&&Date.now()-entry.ts<14000)
+   if(!first&&entry&&Date.now()-entry.ts<14000){brain.highlight(entry.id,actor);$('#'+actor).classList.add('hot')}
+ }
+ if(!first){
+   if(side==='note')details(false)
+   if(side==='history')history()
+   if(side==='folders'||side==='list')folders()
+   if(input.value)search()
+   const c=graph.changes?.at(-1)
+   if(c){
+     toast(verbs[c.kind]+' · '+c.id)
+
+   }
+ }
+})
+stream.addEventListener('recall',e=>{
+ const data=JSON.parse(e.data)
+ if(data.brainKey!==graph?.brainKey)return
+ graph.history=data.history;applyWeights(data.weights);trace(data.entry)
+ if(side==='history')history()
+})
+stream.addEventListener('timeline',e=>{graph.history=JSON.parse(e.data);if(side==='history')history()})
+stream.onerror=()=>{$('#status').textContent=tr('กำลังเชื่อมใหม่');$('#status').className=''}
+async function search(){
+ const q=input.value.trim(),id=++queryId
+ if(!q){hits.hidden=true;return}
+ const result=await post('/search',{q})
+ if(id!==queryId)return
+ hits.replaceChildren();hits.hidden=false
+ if(!result.length)row(tr('ไม่พบโน้ตที่ตรงกัน'),'',null,hits)
+ for(const r of result)row(map.get(r.id)?.name||r.id,r.snippet||r.id,()=>choose(r.id),hits).title=r.id
+}
+input.oninput=()=>{clearTimeout(delay);delay=setTimeout(search,140)}
+input.onfocus=search
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#finder')){hits.hidden=true;queryId++;clearTimeout(delay)}})
+document.onkeydown=e=>{
+ if(e.key==='Escape'&&$('#choices').hidden){hits.hidden=true;input.blur();hide();queryId++}
+ if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();input.focus()}
+ if(e.key==='Enter'&&e.target===input&&!hits.hidden)hits.querySelector('button')?.click()
+}
+$('#close').onclick=hide
+$('#all').onclick=()=>{all=true;hide();refresh()}
+$('#focus').onclick=()=>{if(!all)current='HANDOFF.md';all=false;hide();refresh()}
+$('#folders').onclick=()=>side==='folders'?hide():folders()
+$('#history').onclick=()=>side==='history'?hide():history()
+$('#title').onclick=()=>all?folders():details(true)
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+$('#reset').onclick=brain.home
+$('#plus').onclick=()=>brain.zoom(.72)
+$('#minus').onclick=()=>brain.zoom(1.38)
+$('#tags').onclick=()=>$('#tags').classList.toggle('on',brain.tags())
+function playIcon(){$('#motion').innerHTML='<i data-lucide="'+(brain.moving()?'pause':'play')+'"></i>';lucide.createIcons()}
+$('#motion').onclick=()=>{brain.toggle();playIcon();theme.motion()}
+brain.interact(choose);playIcon()

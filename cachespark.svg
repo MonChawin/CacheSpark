@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720">
+  <style>
+    svg { color: #000 }
+    @media (prefers-color-scheme: dark) { svg { color: #fff } }
+  </style>
+  <g fill="currentColor">
+    <path id="hemisphere" d="M349 61 C322 9 243 9 207 75 C154 75 102 128 116 197 C13 261 12 391 88 464 C57 528 94 616 164 625 C189 711 306 736 349 640 L349 549 C349 417 284 379 126 360 C284 341 349 303 349 171 Z"/>
+    <use href="#hemisphere" transform="translate(720 0) scale(-1 1)"/>
+  </g>
+</svg>

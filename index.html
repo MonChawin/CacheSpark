@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="MonChawin">
+<title>CacheSpark V3</title>
+<link rel="icon" href="/cachespark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/screen.css">
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
+<script src="/icons.js"></script>
+</head>
+<body>
+<div id="wall" aria-hidden="true"></div><main id="stage"></main><div id="markers"></div>
+<header>
+<section class="brand">
+<span class="brand-icon" aria-hidden="true"></span>
+<div><strong>CacheSpark <sup>V3</sup></strong><small id="brainName">LOCAL BRAIN</small></div>
+</section>
+<div id="finder"><label class="glass"><i data-lucide="search"></i><input id="query" autocomplete="off" placeholder="ค้นหาโน้ตใน Brain นี้" maxlength="100"><kbd>Ctrl K</kbd></label><div class="glass" id="hits" hidden></div></div>
+<section class="utilities"><button id="brain" title="เปิด สร้าง หรือสลับ Brain"><i data-lucide="brain-circuit"></i> Brain</button><button id="access" title="สิทธิ์ AI และ MCP"><i data-lucide="shield-check"></i> MCP</button><button id="appearance" title="ปรับแต่ง"><i data-lucide="palette"></i></button><div id="languages"><button id="language" aria-controls="choices" aria-expanded="false" title="ภาษา"></button><div id="choices" class="glass" hidden></div></div><span id="status">เชื่อมต่อ…</span><button id="history" title="ประวัติกิจกรรม"><i data-lucide="history"></i></button><button id="full" title="เต็มหน้าจอ"><i data-lucide="maximize"></i></button></section>
+</header>
+<aside>
+<div class="caption">EXPLORER</div>
+<button id="focus" class="active"><i data-lucide="focus"></i>เฉพาะจุด</button>
+<button id="all"><i data-lucide="orbit"></i>ทั้ง Brain</button>
+<button id="folders"><i data-lucide="folders"></i>โฟลเดอร์</button>
+<div id="intel">
+<button id="topics"><i data-lucide="network"></i>กลุ่มความรู้ <small id="topicCount"></small></button>
+<button id="router" title="คัดบริบท"><i data-lucide="scan-text"></i>คัดบริบท</button>
+<button id="suggest" title="เส้นความหมาย"><i data-lucide="sparkles"></i>เส้น AI <small id="suggestCount"></small></button>
+<button id="cards" title="สรุปสะสม"><i data-lucide="layers"></i>สรุปสะสม <small id="cardsCount"></small></button>
+<button id="metrics" title="ดูผลทดสอบ"><i data-lucide="chart-no-axes-column"></i>โทเคน</button>
+</div>
+<div class="stat"><b id="count">–</b> NOTES<br><b id="links">–</b> LINKS</div>
+</aside>
+<section id="agents">
+<div class="caption">MEMORY TRACE</div>
+<button id="codex" class="agent" disabled><b>Codex</b><span>รอการอ่าน</span></button>
+<button id="grok" class="agent" disabled><b>Grok</b><span>รอการอ่าน</span></button>
+</section>
+<dialog id="brainPicker" class="glass">
+<div class="top"><span class="caption">CACHESPARK / MY BRAINS</span><button id="dismiss" title="ปิด"><i data-lucide="x"></i></button></div>
+<h2>เลือก Brain</h2><p id="activeBrain"></p>
+<button class="row" id="stay">ใช้ Brain นี้ต่อ →</button>
+<button class="row" id="returnHome">กลับไปที่ Brain เริ่มต้น</button>
+<button class="row" id="openBrain">เปิด Brain จากโฟลเดอร์ <small>เลือกโฟลเดอร์ที่เก็บไฟล์ Markdown (.md) ในเครื่อง</small></button>
+<form id="newBrain"><input id="newName" required placeholder="ชื่อ Brain ใหม่" maxlength="80"><button type="submit">สร้าง Brain</button></form>
+<p>ประมวลผลในเครื่องและเก็บการตั้งค่าไว้ใน .cachespark โดยไม่แก้ไขโน้ตของคุณ<br>เมื่อสลับ Brain ทุกหน้าต่างจะเปลี่ยนไปใช้ Brain เดียวกัน</p><output id="feedback"></output>
+<small class="credit" lang="en">Created by MonChawin · MIT License</small>
+</dialog>
+<article class="glass" hidden><div class="top"><span class="caption" id="kind"></span><button id="close" title="ปิด"><i data-lucide="x"></i></button></div><div id="info"></div></article>
+<footer>
+<div id="current"><div class="caption">NOW EXPLORING</div><button id="title">CacheSpark</button><div id="subtitle"></div></div>
+<nav class="glass">
+<button id="layer" title="แสดงหรือซ่อนเส้น AI" aria-pressed="true" class="on"><i data-lucide="sparkles"></i> AI</button><em></em>
+<button id="minus" title="ซูมออก"><i data-lucide="minus"></i></button><button id="plus" title="ซูมเข้า"><i data-lucide="plus"></i></button><em></em>
+<button id="reset" title="คืนมุมกล้อง"><i data-lucide="scan"></i></button>
+<button id="tags" class="on" title="เปิดหรือปิดชื่อโน้ต"><i data-lucide="tags"></i></button>
+<button id="motion" title="หยุดหรือเล่นการเคลื่อนไหว"></button>
+</nav>
+<div id="tips"><span class="sourceKey">━ ลิงก์จริง</span>　<span class="aiKey">┄ เส้น AI</span><br>ลากเพื่อหมุน · เลื่อนเพื่อซูม</div>
+</footer>
+<div id="tip" hidden></div><div id="toast" class="glass" hidden></div>
+<script type="module" src="/main.js"></script>
+</body></html>
