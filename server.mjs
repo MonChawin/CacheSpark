@@ -1,3 +1,4 @@
+import {sessionFolder,identify,review,projects,background,connected,link,disconnect} from './projects.mjs'
 import {upgrade,usage} from './usage.mjs'
 import {documentPath,reader} from './document.mjs'
 import http from 'node:http'
@@ -39,7 +40,7 @@ let state=addNotes(db,scan(new Map(),base)),timer,sem,chunks,cards,stats=[],mode
 function weights(){return strength(db.prepare('SELECT * FROM activity ORDER BY seq DESC LIMIT 300').all())}
 function totals(){return usage(db)}
 function intelligence(){
- return {brainKey,vaultKey:brainKey,mode,topics,permissions:permissions(),suggestions:sem?.suggestions||[],cardCount:cards.length,stats,totals:totals(),blocked:state.blocked}
+ return {brainKey,vaultKey:brainKey,linked:connected(brainKey),mode,topics,permissions:permissions(),suggestions:sem?.suggestions||[],cardCount:cards.length,stats,totals:totals(),blocked:state.blocked}
 }
 async function rebuild(){
  const turn=++generation
@@ -92,10 +93,11 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
  const browser=!!req.headers['sec-fetch-site']||!!req.headers.origin
  const local=!browser&&req.headers['x-cachespark-key']===secret
- if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host)||req.headers['sec-fetch-site']==='cross-site')return fail(403)
+ const landing=req.method==='GET'&&req.url==='/'&&req.headers['sec-fetch-mode']==='navigate'&&req.headers['sec-fetch-dest']==='document'
+ if(req.headers.host!==host||(req.headers.origin&&req.headers.origin!=='http://'+host)||(!landing&&req.headers['sec-fetch-site']==='cross-site'))return fail(403)
  const url=req.url.split('?')[0]
  if(url==='/health')return res.end('CacheSpark V3')
- if(!local&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])&&req.headers.origin!=='http://'+host)return fail(403)
+ if(!local&&!landing&&!['same-origin','none'].includes(req.headers['sec-fetch-site'])&&req.headers.origin!=='http://'+host)return fail(403)
  if(!local&&['/events','/graph'].includes(url)&&req.headers['sec-fetch-site']!=='same-origin')return fail(403)
  if(req.method==='POST'&&!local&&req.headers.origin!=='http://'+host)return fail(403)
  const json=x=>{res.writeHead(200,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(x))}
@@ -117,7 +119,38 @@ const server=http.createServer(async(req,res)=>{
   let raw=''
   req.setEncoding('utf8')
   for await(const part of req){raw+=part;if(raw.length>4096)return fail(413)}
-  const {q,id,log,agent,key,action,name,level,text,source}=JSON.parse(raw)
+  let {q,id,log,agent,key,action,name,level,text,source,cwd,ticket,session}=JSON.parse(raw)
+  if(url==='/project'&&local){
+    if(action==='bind'){
+      sessionFolder(session,cwd)
+      return json({ok:true})
+    }
+    if(session)cwd=sessionFolder(session)
+    if(['auto','status'].includes(action)){
+      const status=identify(cwd,action)
+      if(status.key!==brainKey)status.legacy=false
+      return json(status)
+    }
+    if(action!=='recall'||!key||identify(cwd,'recall').key!==key||
+      !['auto','mcp'].includes(source)||typeof q!=='string'||q.trim().length<2||q.length>300)return fail(403)
+    if(key!==brainKey)return json(await background(key,q.trim(),source))
+    agent='codex'
+  }
+  if(url==='/connect'&&!local&&req.headers['sec-fetch-site']==='same-origin'){
+    if(action==='list')return json(projects())
+    if(action==='unlink'){
+      disconnect(id)
+      publish('intelligence',intelligence())
+      return json({ok:true})
+    }
+    if(action==='link'&&key!==brainKey)return fail(409)
+    const result=action==='link'?link(base):review(ticket,action)
+    if(result.ok){
+      if(action==='connect'&&!picking)update()
+      publish('intelligence',intelligence())
+    }
+    return json(result)
+  }
   if(key!==brainKey)return fail(409)
   if(url==='/routing'&&!local&&agents.includes(agent)){
     const runtime=process.execPath,script=path.join(dir,'auto.mjs')
@@ -128,6 +161,7 @@ const server=http.createServer(async(req,res)=>{
     return json({mcpServers:{['cachespark-'+agent]:{command:process.execPath,args:[path.join(dir,'mcp.mjs'),agent,brainKey]}}})
   }
   if(url==='/permission'&&!local&&agents.includes(agent)&&['off','read','write'].includes(level)){
+    if(agent==='codex'&&level==='off'&&connected(key))disconnect(key)
     db.prepare('INSERT OR REPLACE INTO permissions VALUES(?,?)').run(agent,level)
     publish('intelligence',intelligence())
     return json({ok:true})
@@ -179,12 +213,12 @@ const server=http.createServer(async(req,res)=>{
     }finally{picking=false}
   }
   if(url==='/cards')return json(cards)
-  if(url==='/context'&&typeof q==='string'&&q.trim().length>1&&q.length<=300){
+  if((url==='/context'||(url==='/project'&&local))&&typeof q==='string'&&q.trim().length>1&&q.length<=300){
     const client=!req.headers.origin&&!req.headers['sec-fetch-site']
     if(client&&(!local||!can(agent)))return fail(403)
     const turn=generation
     const result=await route(state,chunks,sem,q.trim())
-    if(turn!==generation||key!==brainKey||(client&&!can(agent)))return fail(409)
+    if(turn!==generation||key!==brainKey||(client&&!can(agent))||(url==='/project'&&!connected(key)))return fail(409)
     if(result.ids.length){
       db.prepare('INSERT INTO savings VALUES(?,?,?,?,?)').run(Date.now(),client?agent:'preview',result.before,result.after,result.ids.length)
       if(client)for(const id of result.ids){

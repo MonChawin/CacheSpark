@@ -2,7 +2,7 @@
 
 **Give a new agent the project decisions it needs without pasting the whole wiki into chat.** CacheSpark turns Markdown notes and HTML documents into a searchable project memory. Its [Model Context Protocol (MCP) server](#connect-an-mcp-client) returns short excerpts with file paths. A live **3D knowledge graph** shows you which notes each agent retrieved.
 
-Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Auto Context Routing](#auto-context-routing) · [Three views](#html-to-markdown-human-view-agent-view-and-mcp-view) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
+Created by [MonChawin](https://github.com/MonChawin) · [MIT](LICENSE) · Windows x64 · [Install](#install-on-windows) · [Codex Plugin & Multi-Brain](#cachespark-plugin-for-codex) · [Auto Context Routing](#auto-context-routing) · [Three views](#html-to-markdown-human-view-agent-view-and-mcp-view) · [Agent quickstart](#agent-quickstart) · [คู่มือภาษาไทย](#คู่มือภาษาไทย)
 
 [![Two MCP clients retrieve notes in a rotating 3D Markdown knowledge graph](docs/images/orbit.gif)](docs/images/orbit.mp4)
 
@@ -67,11 +67,11 @@ The model command downloads and verifies four pinned [multilingual MiniLM](https
 Open [the Brain picker](http://127.0.0.1:8766/?brains=1) if the app did not open. A **Brain** is one folder with separate notes, agent permissions and local memories. Select **Brain → Open a folder as a Brain → examples/Orbit** from the cloned project. Choose the folder itself, not its parent.
 
 > [!IMPORTANT]
-> **Want automatic retrieval in Codex?** Connecting MCP alone does not start AUTO. Follow [Auto Context Routing](#auto-context-routing), review the generated command in `/hooks` and trust only the CacheSpark entry on your computer. Ordinary manual retrieval does not need a hook.
+> **Want automatic retrieval in Codex?** Connecting MCP alone does not start AUTO. Use the [plugin](#cachespark-plugin-for-codex) or [manual setup](#auto-context-routing), review the generated command in `/hooks` and trust only the CacheSpark entry on your computer. Ordinary manual retrieval does not need a hook.
 
 **Desktop build:** Run `npm run desktop` with Windows .NET Framework 4.8 and Edge WebView2 Runtime installed. The build fetches the pinned WebView2 SDK. Keep `dist/CacheSpark` together and open `CacheSpark.exe`. To rebuild the icon from `cachespark.svg`, use `npm run icon` first.
 
-**Service lifecycle:** Closing a window leaves the service running for agents. For a foreground session use `node server.mjs` **instead of** `npm start`, visit [localhost](http://127.0.0.1:8766/) and press Ctrl+C in that terminal to stop. Only run one service per port. All windows on that service share the active Brain. The app remembers the last folder. For isolated testing use distinct `CACHESPARK_DATA` and `CACHESPARK_PORT` values; `CACHESPARK_ROOT` sets the initial absolute folder. Give test clients the same environment.
+**Service lifecycle:** Closing a window leaves the service running for agents. For a foreground session use `node server.mjs` **instead of** `npm start`, visit [localhost](http://127.0.0.1:8766/) and press Ctrl+C in that terminal to stop. Only run one service per port. Graph windows share the displayed Brain. The plugin can query other approved projects independently. The app remembers the last folder. For isolated testing use distinct `CACHESPARK_DATA` and `CACHESPARK_PORT` values; `CACHESPARK_ROOT` sets the initial absolute folder. Give test clients the same environment.
 
 ## Controls
 
@@ -143,13 +143,56 @@ After installation, run `npm run compare` on the unchanged Signal example with t
 
 For each question, compare the same selected files including path headers, counting repeated files again for each retrieval. Agent View's single-document counter excludes those headers. With `o200k_base`, conversion alone used **57.5% fewer** source tokens. MCP excerpts used **84.2% fewer** than the originals and **62.9% fewer** than the full Markdown. These are document tokens on a small fixture, not total prompt costs or a guarantee of answer quality. Short inputs can grow. No LLM answer was graded.
 
+## CacheSpark plugin for Codex
+
+**One installation, separate project memories.** This is a local desktop plugin by MonChawin for Codex sessions with a working directory. It bundles a discoverable skill, a read-only stdio MCP adapter and a `UserPromptSubmit` hook. It is not a public OpenAI directory listing, a GitHub App or a cloud service. The plugin does **not** bundle the desktop engine or its models.
+
+### Install from GitHub or Personal
+
+First [install and run CacheSpark](#install-on-windows) from this revision, with Node.js 24.18+ and a plugin-capable Codex CLI on PATH. Use the default local profile and port 8766. In another terminal choose **one** source:
+
+**GitHub-backed plugin marketplace** — no personal copy required:
+
+```powershell
+codex plugin marketplace add MonChawin/CacheSpark --ref main
+codex plugin add cachespark@monchawin
+codex plugin list -m monchawin --json
+```
+
+**Personal marketplace** — from the reviewed local repository, run:
+
+```powershell
+node install-personal.mjs
+```
+
+This copies the bundle to `~/.codex/plugins/cachespark`, merges the entry into `~/.agents/plugins/marketplace.json` (backing up any prior catalog before editing) and asks Codex to install it. The default local ID is `cachespark@cachespark-personal`; an existing personal marketplace keeps its own name. The installer does not approve hooks or folders. Don't enable both sources at once.
+
+### Connect a project once
+
+1. Restart the desktop app and check **Plugins → Installed → CacheSpark**. In **Settings → Hooks** or CLI `/hooks`, inspect the CacheSpark **UserPromptSubmit** handler for `bridge.mjs --hook`. Trust only the reviewed installation. Recheck after updates. [Plugin packaging](https://developers.openai.com/plugins/build/plugins) · [Hook review](https://learn.chatgpt.com/docs/hooks)
+2. Start a new **local** chat in a project. Ask a specific question about your notes. The first eligible prompt offers a local link. Check the full folder path and click **Connect project**. Or open that folder in the desktop graph and choose **MCP → CacheSpark Plugin · Multi-Brain → Connect project**. No per-repository TOML or hooks file needed. If the notice is hidden or expired, ask `Use CacheSpark to check this project's connection.`
+3. Ask again. For example, in `examples/Signal` ask **What is the maximum attachment size?** Look for **24 MiB** and a source path. Check **Activity → ⚡ AUTO** in that Brain. A manual `cachespark_project_recall` produces **◆ MCP**. `cachespark_status` checks the binding. Neither tool can specify another folder or save a note.
+4. **Disconnect plugin** in the MCP panel removes the selected registration. Manual MCP and older manual hooks have separate setup; switch Codex access **Off** in that Brain to stop both. Remove the plugin with `codex plugin remove cachespark@monchawin` (use your actual installation ID). Uninstalling does not delete your notes or local Brain data.
+
+### How multi-Brain routing works
+
+- The hook binds the local session ID to its canonical folder. MCP uses Codex's thread ID, **not** the plugin installation directory or last graph. If the binding is absent, send a new prompt. The skill can also run the adapter with `--local` from the current project. No hook approval means no automatic recall.
+- The first link expires in 15 minutes. Cancel suppresses automatic reminders for that folder until service restart. The service stores pending paths in memory, not note contents. A link alone is not permission: approval creates/reuses `.cachespark/brain.json`, records the folder in the local profile and enables Codex read access. Existing manual write grants stay unchanged. The plugin can only read. Never approve a parent containing sensitive data.
+- Ordinary subfolders inherit the nearest connected root. Nested Git or Brain roots stop discovery and are excluded from parent scans. A copied marker is not authorization. Open each new project separately. The plugin does not scan your desktop to find projects.
+- The graph still displays **one** Brain. Other linked projects can answer at the same time without switching it. Background reads use keyword ranking and refresh documents on demand; open the Brain for MiniLM similarity, live graph activity and its own saved usage. Switching the graph does not copy chat history.
+- An existing generated project `auto.mjs` hook takes precedence for the displayed Brain to avoid duplicate retrieval. Remove obsolete manual hooks if switching fully to the plugin. Start a question with `skip recall` to skip AUTO. Excerpts can reach your model provider. Use only with trusted folders and clients; the localhost service is not a security boundary against other programs on your computer.
+
+**Reproduce the isolation test:** run `npm test`. Two simultaneous sessions ask about attachment limits in identically named files (74 vs 29 MB). The test checks separate results, a change to 88 MB, cancellation, nested projects, missing bindings and revocation. It doesn't require an AI subscription or send test prompts to a model.
+
 ## Connect an MCP client
+
+This is the **manual, single-Brain** alternative. Do not add a fixed Brain globally if you work across unrelated projects.
 
 ![Choose read-only access independently for two clients](docs/images/mcp.png)
 
 1. Open **MCP (3)**. Set **30** Codex or **32** Grok to **Search and read**. Both start **Off** on a new Brain. **Read and save memories** additionally permits a tool call to store a fact in local SQLite, not a Markdown edit.
 2. Click **31** or **33** to copy the corresponding stdio configuration. **34** closes the panel. Keep the service running. These are client labels, not verified identities. Only configure trusted software that supports local stdio MCP.
-3. For clients using JSON, merge the copied entry under their existing `mcpServers` key. Do not overwrite other entries. For **Codex**, use the copied `command` and `args` values in [Codex MCP settings](https://developers.openai.com/codex/mcp/) in `~/.codex/config.toml`. Replace both paths and the ID below. Use forward slashes or properly escape backslashes.
+3. For clients using JSON, merge the copied entry under their existing `mcpServers` key. Do not overwrite other entries. For **Codex**, use the copied `command` and `args` values in [Codex MCP settings](https://developers.openai.com/codex/mcp/) in the trusted project’s `.codex/config.toml`. Replace both paths and the ID below. Use forward slashes or properly escape backslashes.
 
 ```toml
 [mcp_servers.cachespark-codex]
@@ -250,6 +293,15 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 **ลองทั้ง 3 มุมมอง:** เปิดโฟลเดอร์ `examples/Signal` แล้วเลือก Upload → Human View อ่านตารางและเนื้อหาแบบไม่รันสคริปต์ → Agent View ดูหรือดาวน์โหลด Markdown ที่แปลงในเครื่อง → MCP View ถามว่า “What is the maximum attachment size?” ระบบค้นทั้ง Brain และแสดงที่มา คำตอบที่ควรพบคือ 24 MiB ลิงก์ไปไฟล์ที่มีอยู่จริงจะเพิ่มเส้นทึบ ส่วนเส้นประเป็นเพียงคำแนะนำ ระบบไม่เขียนทับไฟล์ต้นฉบับ
 
 ทดสอบซ้ำด้วย `npm run compare` ชุดตัวอย่าง 4 คำถามใช้โทเคนเอกสารรวม 1,033 → 439 → 163 พบข้อความที่ตรวจครบทั้ง 4 ข้อ ไม่ใช่ผลวัดค่าใช้จ่ายทั้งแชตหรือการรับรองความแม่นยำของโมเดล
+
+### ปลั๊กอิน CacheSpark สำหรับหลายโปรเจกต์
+
+ติดตั้งและเปิด CacheSpark รุ่นนี้ก่อน แล้วเลือก **วิธีเดียว**: รัน `node install-personal.mjs` จากโฟลเดอร์ซอร์ส หรือใช้[คำสั่งติดตั้งจาก GitHub Marketplace](#install-from-github-or-personal) ปลั๊กอินนี้ใช้กับแชต Codex ในเครื่อง ไม่ใช่แชตคลาวด์
+
+1. เปิดแอปใหม่ ดู **Plugins → Installed → CacheSpark** ตรวจ **Settings → Hooks** หรือ `/hooks` เลือก Trust เฉพาะ `UserPromptSubmit` ของ CacheSpark ที่เรียก `bridge.mjs` หลังตรวจคำสั่งแล้ว
+2. เริ่มแชตในโฟลเดอร์โปรเจกต์ ถามเรื่องในโน้ต เปิดลิงก์ที่ได้รับ ตรวจพาธแล้วกด **เชื่อมโปรเจกต์** ครั้งเดียว ถ้าไม่เห็นลิงก์ ให้ถามว่า “เช็กการเชื่อมต่อ CacheSpark ของโปรเจกต์นี้” หรือเปิด Brain นั้นแล้วกด **MCP → Multi-Brain → เชื่อมโปรเจกต์**
+3. ถามอีกครั้ง ดู **⚡ AUTO** ในประวัติของ Brain นั้น แชตคนละโปรเจกต์ค้นพร้อมกันได้ แม้กราฟแสดงทีละ Brain โปรเจกต์เบื้องหลังค้นด้วยคำสำคัญและตรวจไฟล์ทุกครั้ง เปิดกราฟของโปรเจกต์นั้นเพื่อใช้การค้นตามความหมายด้วย
+4. ปลั๊กอินอ่านอย่างเดียว ข้อความที่ค้นได้อาจถูกส่งต่อให้ผู้ให้บริการ AI พิมพ์ `skip recall` นำหน้าหากต้องการข้ามครั้งนี้ กด **ยกเลิกการเชื่อม** เพื่อถอดโฟลเดอร์ออกจากปลั๊กอิน ถ้าตั้ง MCP เองไว้ด้วย ให้เลือก **ไม่อนุญาต** ที่ Codex ใน Brain นั้นเพื่อปิดทั้งสองทาง
 
 ### ค้นบริบทก่อนอ่านไฟล์เต็ม
 

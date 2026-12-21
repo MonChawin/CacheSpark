@@ -1,0 +1,4 @@
+interface:
+  display_name: "CacheSpark"
+  short_description: "Find project decisions in approved local notes"
+  default_prompt: "Use $cachespark to find the relevant project rules and cite their sources."

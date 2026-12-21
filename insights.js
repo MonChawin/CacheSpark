@@ -118,6 +118,32 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    item('h2',tr('สิทธิ์ความจำ AI'))
    item('p',g.brain+' '+tr('· ประมวลผลในเครื่อง'))
    item('p',tr('ให้สิทธิ์เฉพาะแอปที่ไว้ใจได้ ข้อความที่ส่งให้ AI อาจออกจากเครื่องตามการตั้งค่าของแอปนั้น ชื่อผู้เรียกเป็นป้ายกำกับ ไม่ใช่การยืนยันตัวตน'))
+   const group=item('div','');group.className='projects'
+   item('strong','CacheSpark Plugin · Multi-Brain',group)
+   item('p',tr('ให้ Codex ค้นเมื่ออยู่ในโปรเจกต์นี้ แม้เปิดกราฟอื่นอยู่ การยกเลิกที่นี่ไม่ปิด MCP ที่ตั้งค่าเอง'),group)
+   const draw=async()=>{
+     const list=await post('/connect',{action:'list'})
+     if(!Array.isArray(list)||g.brainKey!==data().brainKey)return
+     group.querySelectorAll('button,small').forEach(b=>b.remove())
+     const control=(label,action,id)=>{
+       const b=item('button',tr(label),group);b.className=action==='link'?'run':'row'
+       b.onclick=async()=>{
+         if(data().brainKey!==g.brainKey)return
+         b.disabled=true
+         try{
+           const r=await post('/connect',{action,id})
+           if(!r.ok)throw Error()
+           await draw()
+         }catch{b.disabled=false;item('p',tr('บันทึกสิทธิ์ไม่สำเร็จ'),group)}
+       }
+     }
+     if(!g.welcome&&!list.some(p=>p.id===g.brainKey))control('เชื่อมโปรเจกต์','link')
+     for(const p of list){
+       item('small',p.root,group)
+       control('ยกเลิกการเชื่อม','unlink',p.id)
+     }
+   }
+   draw().catch(()=>{})
    for(const agent of ['codex','grok']){
      item('h4',agent==='codex'?'Codex':'Grok')
      const field=item('select','');field.setAttribute('aria-label',agent)
@@ -130,6 +156,7 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
          const r=await post('/permission',{agent,level})
          if(!r.ok)throw Error()
          g.permissions[agent]=level
+         if(agent==='codex')await draw()
        }catch{field.value=g.permissions[agent]||'off';item('p',tr('บันทึกสิทธิ์ไม่สำเร็จ'))}
        finally{field.disabled=false}
      }
@@ -138,7 +165,7 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
      if(agent==='codex'){
        const hint=item('div','');hint.className='trustHint'
        item('strong',tr('ต้องยืนยัน Trust ก่อนใช้ AUTO'),hint)
-       item('p',tr('หลังตั้งค่า เปิด /hooks ใน Codex CLI ของโปรเจกต์ ตรวจ UserPromptSubmit ที่เรียก auto.mjs แล้วเลือก Trust เฉพาะรายการนี้'),hint)
+       item('p',tr('เปิด Settings → Hooks หรือ /hooks ตรวจ UserPromptSubmit ของ CacheSpark: bridge.mjs สำหรับปลั๊กอิน หรือ auto.mjs สำหรับการตั้งค่าเอง แล้วกด Trust เฉพาะรายการที่ตรวจแล้ว'),hint)
        item('p',tr('เริ่มเซสชันใหม่แล้วถามเรื่องใน Brain มองหา ⚡ AUTO ในประวัติ หากคำสั่งเปลี่ยนให้ตรวจอีกครั้ง'),hint)
      }
      item('p',tr('ตั้งค่าตามโปรเจกต์ · ตรวจคำสั่งก่อนใช้ ไม่เขียนทับกฎเดิม'),setup)

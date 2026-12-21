@@ -19,6 +19,14 @@ const strings=new Map(`ค้นหาโน้ตใน Brain นี้|Search 
 เส้นความหมาย|Semantic links|语义关联|意味の関連|의미 연결|Enlaces semánticos
 เส้น AI|AI links|AI 关联|AI リンク|AI 연결|Enlaces IA
 สรุปสะสม|Cards|卡片|カード|카드|Fichas
+เชื่อมโปรเจกต์นี้ไหม?|Connect this project?|连接此项目？|このプロジェクトを接続しますか？|이 프로젝트를 연결할까요?|¿Conectar este proyecto?
+สร้างหรือใช้ .cachespark ในโฟลเดอร์นี้ อนุญาตให้ Codex ค้นโน้ตและความจำแบบอ่านอย่างเดียว ข้อความที่ค้นพบอาจส่งถึงผู้ให้บริการ AI|Create or reuse .cachespark here. Allow Codex to search notes and memories read-only. Excerpts may reach your AI provider.|创建或使用 .cachespark，允许 Codex 只读搜索笔记和记忆。片段可能发送给 AI 提供商。|.cachespark を作成または再利用し、Codex にノートと記憶の読み取りを許可します。抜粋は AI 提供元に送信される場合があります。|.cachespark를 만들거나 재사용하고 Codex에 메모와 기억 읽기를 허용합니다. 발췌문이 AI 제공업체로 전송될 수 있습니다.|Crea o reutiliza .cachespark y permite a Codex consultar notas y memorias en modo lectura. Tu proveedor de IA podría recibir fragmentos.
+เชื่อมโปรเจกต์|Connect project|连接项目|プロジェクトを接続|프로젝트 연결|Conectar proyecto
+ยกเลิก|Cancel|取消|キャンセル|취소|Cancelar
+ยกเลิกการเชื่อม|Disconnect plugin|断开插件|プラグインを切断|플러그인 연결 해제|Desconectar plugin
+เชื่อมแล้ว · ใช้ได้จากแชตโปรเจกต์นี้|Connected · Ready in this project's chat|已连接 · 可在项目聊天中使用|接続完了 · チャットで利用できます|연결됨 · 채팅에서 사용 가능|Conectado · Disponible en el chat del proyecto
+ลิงก์หมดอายุ กรุณาขอลิงก์ใหม่|Link expired. Request a new link.|链接已过期，请重试|リンクの期限切れです。再度取得してください|링크 만료 · 다시 요청하세요|El enlace ha caducado. Solicita otro.
+ให้ Codex ค้นเมื่ออยู่ในโปรเจกต์นี้ แม้เปิดกราฟอื่นอยู่ การยกเลิกที่นี่ไม่ปิด MCP ที่ตั้งค่าเอง|Let Codex read this Brain from its project even when another graph is open. Disconnecting here does not turn off manual MCP access.|即使查看其他图谱也可在此项目中读取。断开插件不会关闭手动 MCP。|別のグラフを表示中もこのプロジェクトから検索できます。切断しても手動 MCP は残ります。|다른 그래프를 보면서도 이 프로젝트에서 검색합니다. 연결 해제 시 수동 MCP는 유지됩니다.|Consulta este proyecto aunque veas otro grafo. Desconectar no desactiva el MCP manual.
 ดูผลทดสอบ|View results|查看结果|結果を表示|결과 보기|Ver resultados
 โทเคน|Tokens|词元|トークン|토큰|Tokens
 รอการอ่าน|Waiting for a read|等待读取|読み取り待ち|읽기 대기 중|Sin lecturas
@@ -156,7 +164,7 @@ MiniLM · เทียบชื่อและเนื้อหาช่วง�
 รายวัน · เวลาท้องถิ่น|By day · Local time|按天 · 当地时间|日別 · 現地時間|일별 · 현지 시간|Por día · Hora local
 ตั้งค่าตามโปรเจกต์ · ตรวจคำสั่งก่อนใช้ ไม่เขียนทับกฎเดิม|Per project · Review and merge these snippets with your existing rules.|按项目 · 请检查并合并现有规则|プロジェクトごとに確認し既存ルールと統合|프로젝트별로 검토 후 기존 규칙과 병합|Por proyecto · Revisa y combina con las reglas existentes
 ต้องยืนยัน Trust ก่อนใช้ AUTO|AUTO requires trust in Codex|启用 AUTO 前请在 Codex 中确认信任|AUTO には Codex の信頼設定が必要です|AUTO 사용 전 Codex에서 신뢰 승인 필요|AUTO requiere autorización en Codex
-หลังตั้งค่า เปิด /hooks ใน Codex CLI ของโปรเจกต์ ตรวจ UserPromptSubmit ที่เรียก auto.mjs แล้วเลือก Trust เฉพาะรายการนี้|After setup, open /hooks in Codex CLI from this project. Review the UserPromptSubmit command for auto.mjs and trust only that entry.|设置后，在项目的 Codex CLI 中打开 /hooks，检查调用 auto.mjs 的 UserPromptSubmit 命令，仅信任该项。|設定後、プロジェクトの Codex CLI で /hooks を開き、auto.mjs を呼ぶ UserPromptSubmit を確認し、その項目だけを信頼してください。|설정 후 프로젝트의 Codex CLI에서 /hooks를 열고 auto.mjs를 호출하는 UserPromptSubmit만 검토한 후 신뢰하세요.|Tras configurar, abre /hooks en Codex CLI desde el proyecto. Revisa el comando UserPromptSubmit de auto.mjs y autoriza solo esa entrada.
+เปิด Settings → Hooks หรือ /hooks ตรวจ UserPromptSubmit ของ CacheSpark: bridge.mjs สำหรับปลั๊กอิน หรือ auto.mjs สำหรับการตั้งค่าเอง แล้วกด Trust เฉพาะรายการที่ตรวจแล้ว|In Settings → Hooks or /hooks, review CacheSpark UserPromptSubmit: bridge.mjs for the plugin or auto.mjs for manual setup. Trust only the verified entry.|在 Settings → Hooks 或 /hooks 检查 CacheSpark 的 UserPromptSubmit。仅信任已验证的插件 bridge.mjs 或手动配置的 auto.mjs。|Settings → Hooks または /hooks で CacheSpark の UserPromptSubmit（プラグインは bridge.mjs、手動は auto.mjs）を確認し、確認済みの項目のみ信頼します。|Settings → Hooks 또는 /hooks에서 CacheSpark UserPromptSubmit을 확인하세요. 플러그인 bridge.mjs 또는 수동 auto.mjs 중 확인한 항목만 신뢰하세요.|En Settings → Hooks o /hooks, verifica UserPromptSubmit de CacheSpark: bridge.mjs para el plugin o auto.mjs para configuración manual. Autoriza solo la entrada verificada.
 เริ่มเซสชันใหม่แล้วถามเรื่องใน Brain มองหา ⚡ AUTO ในประวัติ หากคำสั่งเปลี่ยนให้ตรวจอีกครั้ง|Ask about a note in a new session. Look for ⚡ AUTO in Activity. Review again if the command changes.|新建会话并询问笔记内容，在活动中查看 ⚡ AUTO。命令变更后请重新检查。|新しいセッションでノートについて質問し、履歴で ⚡ AUTO を確認します。コマンド変更時は再確認してください。|새 세션에서 노트에 관해 묻고 활동에서 ⚡ AUTO를 확인하세요. 명령이 변경되면 다시 검토하세요.|Pregunta por una nota en una sesión nueva. Busca ⚡ AUTO en Actividad. Revisa de nuevo si cambia el comando.
 เปิดเลือกภาษา|Choose language|选择语言|言語を選択|언어 선택|Elegir idioma`.split('\n').map(line=>{
  const words=line.split('|')

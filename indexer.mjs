@@ -36,7 +36,11 @@ export function scan(old=new Map(),base=initial){
    for(const f of entries){
      const id=rel?rel+'/'+f.name:f.name
      if(!allowed(id,scope)||f.isSymbolicLink())continue
-     if(f.isDirectory()){if(allowed(id+"/check.md",scope))visit(id);continue}
+     if(f.isDirectory()){
+       if(fs.existsSync(path.join(base,id,'.git'))||fs.existsSync(path.join(base,id,'.cachespark')))continue
+       if(allowed(id+"/check.md",scope))visit(id)
+       continue
+     }
      if(!f.isFile()||!documentPath(id))continue
      try{
        const file=path.join(base,id),s=fs.lstatSync(file)

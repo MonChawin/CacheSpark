@@ -176,6 +176,27 @@ function trace(e,signal=true){
 }
 setInterval(()=>{for(const e of recent.values())if(Date.now()-e.ts>14000)$('#'+e.kind).classList.remove('hot')},1000)
 const brainPicker=$('#brainPicker')
+const ticket=location.hash.match(/^#connect=([a-f0-9]{36})$/)?.[1]
+async function reviewProject(){
+ const dialog=$('#connectProject')
+ window.history.replaceState(null,'','/')
+ const {root}=await post('/connect',{action:'preview',ticket}).catch(()=>({}))
+ if(!root)return toast(tr('ลิงก์หมดอายุ กรุณาขอลิงก์ใหม่'))
+ $('#projectPath').textContent=root
+ const allow=$('#allowProject')
+ allow.onclick=async()=>{
+   allow.disabled=true
+   const r=await post('/connect',{action:'connect',ticket}).catch(()=>({}))
+   dialog.close()
+   toast(tr(r.ok?'เชื่อมแล้ว · ใช้ได้จากแชตโปรเจกต์นี้':'ลิงก์หมดอายุ กรุณาขอลิงก์ใหม่'))
+ }
+ dialog.oncancel=$('#cancelProject').onclick=()=>{
+   dialog.close()
+   post('/connect',{action:'cancel',ticket}).catch(()=>{})
+ }
+ dialog.showModal()
+}
+if(ticket)reviewProject()
 $('#brain').onclick=()=>{
  if(!graph)return
  $('#feedback').textContent=''
@@ -233,7 +254,7 @@ stream.addEventListener('graph',e=>{
      el.querySelector('span').textContent=tr('รอการอ่าน')
    }
  }
- if(first&&(graph.welcome||['brains','libraries','vaults'].some(k=>new URLSearchParams(location.search).has(k)))&&!brainPicker.open){
+ if(first&&!ticket&&(graph.welcome||['brains','libraries','vaults'].some(k=>new URLSearchParams(location.search).has(k)))&&!brainPicker.open){
    window.history.replaceState(null,'','/')
    $('#brain').click()
  }

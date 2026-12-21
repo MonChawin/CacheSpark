@@ -1,0 +1,17 @@
+{
+  "description": "CacheSpark: local folder matching and filtered read-only project recall",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$PLUGIN_ROOT/bridge.mjs\" --hook",
+            "commandWindows": "node \"$env:PLUGIN_ROOT/bridge.mjs\" --hook",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

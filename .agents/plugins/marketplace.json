@@ -1,0 +1,20 @@
+{
+  "name": "monchawin",
+  "interface": {
+    "displayName": "MonChawin · CacheSpark"
+  },
+  "plugins": [
+    {
+      "name": "cachespark",
+      "source": {
+        "source": "local",
+        "path": "./plugins/cachespark"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cachespark",
+  "version": "1.0.0",
+  "description": "Local, project-scoped memory for Markdown and HTML. Requires CacheSpark Desktop and Node.js.",
+  "author": {
+    "name": "MonChawin",
+    "url": "https://github.com/MonChawin"
+  },
+  "homepage": "https://github.com/MonChawin/CacheSpark",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "context",
+    "knowledge graph",
+    "MCP"
+  ],
+  "extensions": {
+    "com.openai": {
+      "hooks": "./hooks/hooks.json",
+      "interface": {
+        "displayName": "CacheSpark",
+        "shortDescription": "Recall project notes across separate local Brains",
+        "longDescription": "Retrieve short, cited passages instead of whole files. Connect each folder once. Requires the local CacheSpark service and Node.js 24. Review the optional hook for automatic recall.",
+        "developerName": "MonChawin",
+        "category": "Productivity",
+        "capabilities": [
+          "Read"
+        ],
+        "websiteURL": "https://github.com/MonChawin/CacheSpark",
+        "defaultPrompt": [
+          "Check whether this project is connected to CacheSpark.",
+          "Find project decisions relevant to my task and cite the notes."
+        ],
+        "composerIcon": "./assets/brain.png",
+        "logo": "./assets/brain.png",
+        "brandColor": "#20232B"
+      }
+    }
+  }
+}
