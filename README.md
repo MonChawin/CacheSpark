@@ -84,7 +84,7 @@ Open [the Brain picker](http://127.0.0.1:8766/?brains=1) if the app did not open
 | 1 | Search · Ctrl+K | Find **Orbit**, select the note, then close its details to see the star-shaped view above. |
 | 2 | Brain | Open, create or switch a folder. |
 | 3 | MCP | Grant access and copy each client’s settings. |
-| 4 | History | Review events or replay up to eight on the current graph. |
+| 4 | History | Select an agent read to see its note and replay its color, or replay up to eight events on the current graph. |
 | 5 | Full screen | Expand the graph on desktop. |
 | 6 / 7 | Focus / Whole Brain | Inspect a note and its neighbors, or see every indexed note. |
 | 8 / 9 | Folders / Topics | Browse directories or compare automatically grouped notes. |
@@ -198,6 +198,10 @@ There is no model allowlist. New model IDs get a repeatable color; DeepSeek defa
 2. In the intended Brain, open **MCP → Magnitude → Search and read**. Access starts **Off**, and this connector cannot save memories. Only enable it for a local service you trust.
 3. Click **Magnitude** under Memory Trace. Choose a ready model and ask a focused question such as “Which notes explain the archive policy?” Only submitting sends the question and selected excerpts to the local chat endpoint. No model is started or switched for you. Check the cited sources.
 4. If the worker appears busy or Windows can't confirm it's idle, no prompt is sent. CacheSpark allows one direct request at a time and doesn't queue retries. The check isn't a lock on other apps: avoid starting another chat during a request. This feature **does not monitor or intercept separate Magnitude chats**.
+
+**Replay read paths** beneath the question replays the last answer's sources without sending a prompt or adding to the token count. It focuses the most connected returned note. The colored pulses follow actual note links toward a retrieved note, not the dashed AI suggestions. They illustrate its neighborhood, not extra reads. An isolated note gets a halo only. The current switch and reduced-motion setting still apply.
+
+The local answer budget is 4,096 tokens including any reasoning counted by the model. CacheSpark marks partial replies, distinguishes a missing final answer from a connection failure, and never automatically retries. Check the model's source links before relying on an answer.
 
 ### Identify a model over MCP
 
@@ -327,6 +331,8 @@ Appearance and media are stored per Brain in this browser or WebView profile. Th
 **ลองทั้ง 3 มุมมอง:** เปิดโฟลเดอร์ `examples/Signal` แล้วเลือก Upload → Human View อ่านตารางและเนื้อหาแบบไม่รันสคริปต์ → Agent View ดูหรือดาวน์โหลด Markdown ที่แปลงในเครื่อง → MCP View ถามว่า “What is the maximum attachment size?” ระบบค้นทั้ง Brain และแสดงที่มา คำตอบที่ควรพบคือ 24 MiB ลิงก์ไปไฟล์ที่มีอยู่จริงจะเพิ่มเส้นทึบ ส่วนเส้นประเป็นเพียงคำแนะนำ ระบบไม่เขียนทับไฟล์ต้นฉบับ
 
 ทดสอบซ้ำด้วย `npm run compare` ชุดตัวอย่าง 4 คำถามใช้โทเคนเอกสารรวม 1,033 → 439 → 163 พบข้อความที่ตรวจครบทั้ง 4 ข้อ ไม่ใช่ผลวัดค่าใช้จ่ายทั้งแชตหรือการรับรองความแม่นยำของโมเดล
+
+หลังได้คำตอบ กด **ดูเส้นทางการอ่าน (Replay read paths)** เพื่อดูแสงตามสีโมเดลบนเส้นเชื่อมของโน้ตจริง โดยไม่ถามซ้ำหรือเพิ่มยอดการอ่าน เส้นที่สว่างไม่ได้หมายความว่าเปิดอ่านโน้ตเพื่อนบ้านทุกตัว ถ้าโน้ตไม่มีลิงก์จะมีเฉพาะแสงรอบเซลล์
 
 ### ปลั๊กอิน CacheSpark สำหรับหลายโปรเจกต์
 

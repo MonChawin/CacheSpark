@@ -7,7 +7,7 @@ import * as brain from './neuron.js'
 const $=s=>document.querySelector(s)
 let layer=true,graph,map,current='HANDOFF.md',all=false,side='',seq=0,notice,delay,queryId=0
 const panel=$('article'),info=$('#info'),hits=$('#hits'),input=$('input')
-const post=(path,body)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,key:graph?.brainKey})}).then(r=>r.ok?r.json():[])
+const post=(path,body)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,key:graph?.brainKey})}).then(r=>r.ok?r.json():path==='/magnitude'?{error:'rejected',status:r.status}:[])
 function item(t,txt,where=info){
  const el=document.createElement(t);el.textContent=txt;where.append(el);return el
 }
@@ -39,7 +39,15 @@ function refresh(keep=false,changed=[]){
  $('#focus').classList.toggle('active',!all);$('#all').classList.toggle('active',all)
  brain.render(data,all?null:current,graph.edges,choose,keep,changed,layer?graph.suggestions:[])
  brain.reinforce(graph.weights)
- for(const e of recent.values())if(Date.now()-e.ts<14000)glow(e,e.ts)
+ // One call can retrieve multiple files. Restore each route, not just the last chip.
+ const active=new Set()
+ for(const e of graph.history){
+   if(Date.now()-e.ts>=14000||!Object.hasOwn(connectors,e.kind))continue
+   const id=traceKey(e)+':'+e.id
+   if(!active.has(id))glow(e,e.ts)
+   active.add(id)
+   if(active.size>=16)break
+ }
 }
 function choose(id){
  if(!map?.has(id))return
@@ -151,7 +159,10 @@ function history(){
  })
  if(!graph.history.length)item('p',tr('ยังไม่มีกิจกรรมตั้งแต่เปิดใช้งาน'))
  for(const e of graph.history){
-   row(eventTitle(e)+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>choose(e.id):null)
+   row(eventTitle(e)+' · '+new Date(e.ts).toLocaleString(lang),(e.prev?e.prev+' → ':'')+e.id,map.has(e.id)?()=>{
+     choose(e.id)
+     glow(e)
+   }:null)
  }
 }
 const recent=new Map(),buttons=new Map(),list=$('#traceList')
@@ -264,7 +275,16 @@ $('#layer').onclick=()=>{
  layer=!layer;$('#layer').setAttribute('aria-pressed',String(layer));$('#layer').classList.toggle('on',layer)
  refresh(true)
 }
-const insights=install({$,data:()=>graph,side:()=>side,show,choose,post,row,item,brain,info,overview:()=>{all=true;refresh()}})
+function replayRead(ids,model,expanded=true){
+ const nodes=ids.map(id=>map.get(id)).filter(Boolean).sort((a,b)=>b.degree-a.degree)
+ if(!nodes.length)return
+ current=nodes[0].id;all=false
+ if(expanded)hide()
+ refresh()
+ for(const n of nodes)glow({kind:'magnitude',model,program:'Magnitude',id:n.id})
+ toast(shortName(model)+' · ◆ LOCAL · '+current)
+}
+const insights=install({$,data:()=>graph,side:()=>side,show,choose,post,row,item,brain,info,replayRead,overview:()=>{all=true;refresh()}})
 const theme=installAppearance({$,brain,show,info,item,hide,data:()=>graph,side:()=>side,toast,refresh})
 const stream=new EventSource('/events')
 stream.addEventListener('intelligence',e=>{

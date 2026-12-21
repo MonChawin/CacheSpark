@@ -271,20 +271,24 @@ function current(paths,color,accentMode=false){
  const geom=new T.BufferGeometry()
  geom.setIndex(idx)
  for(const [name,array,d] of [['position',xyz,3],['tangent3',dir,3],['coord',along,2],['rate',offset,3]])geom.setAttribute(name,new T.Float32BufferAttribute(array,d))
+ // A read is painted over the ambient fibres. Additive mixing alone turns
+ // even a saturated model color white in the busiest parts of the graph.
  const material=new T.ShaderMaterial({...blend,vertexColors:false,side:T.DoubleSide,
-   uniforms:{tint:{value:color},clock:{value:0},power:{value:1},accentMode:{value:accentMode?1:0}},
+   ...(accentMode?{blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,depthTest:false}:{}),
+   uniforms:{tint:{value:color},clock:{value:0},power:{value:1},accentMode:{value:accentMode?1:0},height:{value:innerHeight}},
    vertexShader:`
      attribute vec3 tangent3;
      attribute vec2 coord;
      attribute vec3 rate;
-     uniform float accentMode;
+     uniform float accentMode,height;
      varying vec2 v;
      varying vec3 params;
      void main(){
        vec4 p=modelViewMatrix*vec4(position,1.);
        vec3 axis=mat3(modelViewMatrix)*tangent3;
        vec2 across=normalize(vec2(-axis.y,axis.x)+vec2(.00001));
-       p.xy+=across*coord.y*mix(.133,.156,accentMode);
+       float pixel=2.*max(.05,-p.z)/(height*projectionMatrix[1][1]);
+       p.xy+=across*coord.y*mix(.133,12.*pixel,accentMode);
        gl_Position=projectionMatrix*p;
        v=coord;params=rate;
      }`,
@@ -309,25 +313,41 @@ function current(paths,color,accentMode=false){
      void main(){
        float len=params.z;
        float span=clamp(.78/len,.055,.28);
-       float front=fract(clock*params.y+params.x)*mix(2.1,1.48,accentMode);
+       float front=fract(clock*params.y+params.x)*2.1;
        float t=(front-v.x)/span;
        float pulse=smoothstep(0.,.07,t)*(1.-smoothstep(.72,1.,t));
        float x=v.x*len*12.+params.x*59.;
        float beat=clock*9.+params.x*13.;
        float tick=floor(beat);
        float bend=mix(zig(x,tick),zig(x,tick+1.),smoothstep(.42,1.,fract(beat)));
+       if(accentMode>.5){
+         // Two fronts on long paths, with staggered timing on neighbouring branches.
+         float cycles=clamp(len*.38,1.,2.);
+         float lag=fract(clock*.78+params.x-v.x*cycles);
+         float packet=smoothstep(0.,.035,lag)*(1.-smoothstep(.10,.46,lag));
+         float ridge=v.y-(.055+.18*packet)*bend;
+         float wire=strand(ridge,.090+.056*packet);
+         float leader=strand(ridge,.052)*packet;
+         float branch=strand(ridge+.43*lag*3.+.08*zig(x*1.7,tick),.046)*packet;
+         float halo=exp(-abs(ridge)*3.8)*(1.-smoothstep(.64,1.,abs(v.y)));
+         float alpha=clamp(.92*wire+.76*branch+halo*(.46+.84*packet),0.,1.);
+         vec3 ink=mix(tint*(.78+.52*packet),vec3(1.),.80*leader);
+         gl_FragColor=vec4(ink,alpha*power);
+         return;
+       }
        float d=v.y-.48*bend-.13*zig(2.3*x,tick);
        float arc=1.44*strand(d,.066)+.55*exp(-abs(d)*6.);
        float split=clamp((t-.25)*2.3,0.,1.);
        float fork=strand(d+split*(.58+.18*zig(x*1.6,tick)),.046)*sin(split*3.141593);
        float spark=(arc+.82*fork)*pulse*(1.06+.16*sin(beat*2.4));
-       float base=accentMode*.29*exp(-abs(v.y)*4.2);
-       vec3 light=tint*base+mix(tint,vec3(1.),.12)*spark;
+       vec3 light=mix(tint,vec3(1.),.12)*spark;
        gl_FragColor=vec4(light*power*(1.-smoothstep(.78,1.,abs(v.y))),0.);
      }`
  })
  material.forceSinglePass=true
- const obj=new T.Mesh(geom,material);scene.add(obj);return obj
+ const obj=new T.Mesh(geom,material)
+ if(accentMode){obj.renderOrder=8;obj.frustumCulled=false}
+ scene.add(obj);return obj
 }
 const colors={related:[.86,.25,1],codex:[.012,.77,1],grok:[1,.21,.024]}
 const live=new Map()
@@ -341,11 +361,11 @@ export function highlight(id,who,ts=Date.now(),ink){
  const n=view.find(v=>v.id===id)
  if(!n||(!ink&&!Object.hasOwn(colors,who)))return false
  if(fixed!==null)return true
- const color=ink?toneOf(ink):colors[who],key=who+':'+id
+ const color=ink?[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16)/255):colors[who],key=who+':'+id
  removeGlow(key)
  if(live.size>=16)removeGlow(live.keys().next().value)
  const paths=who==='related'?[]:n.root?view.filter(v=>v.path).slice(0,9).map(v=>v.path.slice().reverse()):n.routes||[n.path].filter(Boolean)
- const offset=seed(who)()
+ const offset=seed(who+':'+id)()
  const wave=theme.enabled&&current(paths.map((path,i)=>({path,phase:offset+i*.115,speed:.83})),color,true)
  const pts=group()
  pts.add(n.p,Math.max(1.5,n.size*14),color,2.1,1)
@@ -451,7 +471,10 @@ function draw(dt){
  }
  controls.autoRotate=playing&&!fly;controls.update(dt)
  camera.updateMatrixWorld()
- if(particles)particles.material.uniforms.clock.value=time
+ if(particles){
+   particles.material.uniforms.clock.value=time
+   particles.material.uniforms.power.value=live.size ? .12 : 1
+ }
  for(const o of scene.children)if(o.isPoints){
    o.material.uniforms.scale.value=surface.height*.5*camera.projectionMatrix.elements[5]
    o.material.uniforms.clock.value=time
@@ -462,6 +485,7 @@ function draw(dt){
    const power=Math.min(1,(14-age)*.33)
    glow.material.uniforms.scale.value*=power
    if(wave){
+      wave.material.uniforms.height.value=innerHeight
       wave.material.uniforms.clock.value=playing?age:1
       wave.material.uniforms.power.value=power
    }

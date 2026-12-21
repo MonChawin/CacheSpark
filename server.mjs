@@ -247,9 +247,11 @@ const server=http.createServer(async(req,res)=>{
         const valid=()=>!job.signal.aborted&&key===brainKey&&turn===generation&&can('magnitude')
         try{
           const response=await askLocal(who.model,q.trim(),result.body,valid,job.signal)
-          if(!valid()||response.error)return json({error:response.error||'changed'})
+          if(!valid())return json({error:'changed'})
+          if(response.error)return json({error:response.error,status:response.status})
           result.answer=response.answer
-        }catch{return json({error:'offline'})}finally{localJob=null}
+          result.truncated=!!response.truncated
+        }catch(err){return json({error:err.name==='TimeoutError'?'timeout':job.signal.aborted?'changed':'offline'})}finally{localJob=null}
       }
       saveRoute(db,client?agent:'preview',result,who)
       if(client)for(const id of result.ids){

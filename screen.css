@@ -152,6 +152,7 @@ article.glass.reading{width:min(570px,94vw)}
 .agentUsage b{font-size:13px;font-weight:600}.agentUsage strong{color:#8eead9}
 .agentUsage small{grid-column:1/-1;color:#a9c1d8;font-size:12px;margin-top:5px}
 #info details summary{cursor:pointer}
+#info pre.localAnswer{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.6;color:#dfedff;user-select:text}
 #info details pre{background:#081628;padding:10px;border-radius:8px;color:#bceaff}
 #info .trustHint{margin:6px 0 13px;padding:11px 13px;border-left:3px solid #f9bf71;border-radius:5px 10px 10px 5px;background:#f9bf7110}
 #info .trustHint strong{font-size:13px;color:#ffd196}

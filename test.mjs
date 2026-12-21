@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {upgrade,usage,saveRoute} from './usage.mjs'
 import {identity} from './identity.js'
+import {parseAnswer} from './magnitude.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -42,6 +43,13 @@ async function waitFor(predicate){
 }
 const client=new Client({name:'cachespark-test',version:'1'})
 async function test(){
+ const reply=(content,finish_reason='stop')=>parseAnswer('m',{model:'m',choices:[{finish_reason,message:{content,reasoning_content:'hidden'}}]})
+ assert.deepEqual(reply(null,'length'),{error:'limit'})
+ assert.deepEqual(reply('  '),{error:'empty'})
+ assert.deepEqual(reply('partial','length'),{answer:'partial',truncated:true})
+ assert.deepEqual(reply([{type:'reasoning',text:'hidden'},{type:'text',text:'answer'}]),{answer:'answer',truncated:false})
+ assert.deepEqual(parseAnswer('m',{model:'another'}),{error:'changed'})
+ console.log('PASS: local model output, missing and truncated answers, model changes')
  const old=new DatabaseSync(':memory:')
  old.exec("CREATE TABLE activity(seq INTEGER PRIMARY KEY,ts INTEGER,kind TEXT,id TEXT,prev TEXT); CREATE TABLE savings(ts INTEGER,actor TEXT,original INTEGER,routed INTEGER,docs INTEGER); INSERT INTO savings VALUES(0,'codex',100,40,1)")
  upgrade(old);upgrade(old)

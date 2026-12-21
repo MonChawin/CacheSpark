@@ -2,7 +2,7 @@ import {tr} from './locale.js'
 import {shortName,connectors} from './identity.js'
 const fmt=n=>Number(n||0).toLocaleString('en-US')
 const pct=(a,b)=>a?((1-b/a)*100).toFixed(1)+'%':'–'
-export function install({$,data,side,show,choose,post,row,item,brain,info,overview}){
+export function install({$,data,side,show,choose,post,row,item,brain,info,overview,replayRead}){
  const title=(name,heading)=>{show(name,'CACHESPARK V3  /  '+heading)}
  const sum=(rows,k)=>rows.reduce((a,r)=>a+r[k],0)
  function stats(){
@@ -132,21 +132,31 @@ export function install({$,data,side,show,choose,post,row,item,brain,info,overvi
    form.onsubmit=async e=>{
      e.preventDefault()
      if(go.disabled||g.brainKey!==data().brainKey||!field.value)return
-     go.disabled=field.disabled=true
-     result.textContent=tr('กำลังค้นหา…')
+     const selected=field.value
+     go.disabled=field.disabled=load.disabled=q.disabled=true
+     result.textContent=tr('ตรวจคิวและรอคำตอบในเครื่อง…')
      try{
-       const response=await post('/magnitude',{action:'ask',model:field.value,q:q.value.trim()})
+       const response=await post('/magnitude',{action:'ask',model:selected,q:q.value.trim()})
        if(!result.isConnected||g.brainKey!==data().brainKey)return
        result.replaceChildren()
        if(response.error||!response.answer){
-         item('p',tr(response.error==='busy'?'เครื่องไม่ว่างหรือยืนยันสถานะไม่ได้ · ไม่ส่งงาน':response.error==='changed'?'โหลดโมเดลใน Magnitude แล้วรีเฟรช':response.error?'เชื่อมต่อไม่ได้':'ไม่พบข้อมูล'),result)
+         const messages={busy:'เครื่องไม่ว่างหรือยืนยันสถานะไม่ได้ · ไม่ส่งงาน',changed:'โหลดโมเดลใน Magnitude แล้วรีเฟรช',limit:'ครบจำนวนโทเคนก่อนตอบ ลองถามสั้นลง',empty:'โมเดลไม่ได้ส่งคำตอบ',timeout:'หมดเวลารอคำตอบ',rejected:'คำขอถูกปฏิเสธ'}
+         item('p',tr(messages[response.error]||(response.error?'เชื่อมต่อไม่ได้':'ไม่พบข้อมูล'))+(response.status?' · HTTP '+response.status:''),result)
          return
        }
-       item('pre',response.answer,result)
+       const replay=item('button',tr('ดูเส้นทางการอ่าน'),result)
+       replay.className='run'
+       replay.onclick=()=>replayRead(response.ids,selected)
+       if(response.truncated)item('p',tr('คำตอบถูกตัดเมื่อครบจำนวนโทเคน'),result)
+       item('pre',response.answer,result).className='localAnswer'
        item('small',fmt(response.before)+' → '+fmt(response.after)+' tokens',result)
        for(const id of response.ids)row(id,'',()=>choose(id),result)
+       if(side()==='magnitude'){
+         replayRead(response.ids,selected,false)
+         replay.scrollIntoView({block:'nearest'})
+       }
      }catch{result.textContent=tr('เชื่อมต่อไม่ได้')}
-     finally{go.disabled=field.disabled=false}
+     finally{go.disabled=field.disabled=load.disabled=q.disabled=false}
    }
  }
  $('#localAsk').onclick=localAsk

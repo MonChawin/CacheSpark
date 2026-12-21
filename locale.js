@@ -9,6 +9,13 @@ const strings=new Map(`ค้นหาโน้ตใน Brain นี้|Search 
 แยกตามโปรแกรม|By app|按应用|アプリ別|앱별|Por aplicación
 ค้นหาโมเดล|Find a model|查找模型|モデルを検索|모델 검색|Buscar modelo
 ไม่พบข้อมูล|No matching data|无匹配数据|該当なし|일치하는 데이터 없음|Sin resultados
+ตรวจคิวและรอคำตอบในเครื่อง…|Checking availability and waiting for a local answer…|正在检查状态并等待本地回答…|空き状況を確認して回答を待っています…|상태 확인 및 로컬 응답 대기 중…|Comprobando disponibilidad y esperando una respuesta local…
+ครบจำนวนโทเคนก่อนตอบ ลองถามสั้นลง|Token limit reached before answering. Try a shorter question.|回答前已达令牌限制，请缩短问题。|回答前に上限に達しました。質問を短くしてください。|답변 전 토큰 한도 도달. 질문을 줄여 주세요.|Límite de tokens alcanzado. Prueba una pregunta más corta.
+โมเดลไม่ได้ส่งคำตอบ|No final answer from the model|模型未返回答案|モデルから回答がありません|모델 답변 없음|El modelo no dio una respuesta
+หมดเวลารอคำตอบ|Timed out waiting for a reply|等待回答超时|回答待ちがタイムアウトしました|응답 시간 초과|Tiempo de espera agotado
+คำขอถูกปฏิเสธ|Request rejected|请求被拒绝|リクエストが拒否されました|요청 거부됨|Solicitud rechazada
+คำตอบถูกตัดเมื่อครบจำนวนโทเคน|Partial answer · token limit reached|回答已截断 · 达到令牌限制|上限により回答が途中で終了しました|토큰 한도로 답변이 잘렸습니다|Respuesta parcial · límite de tokens
+ดูเส้นทางการอ่าน|Replay read paths|回放读取路径|読み取り経路を再生|읽기 경로 재생|Reproducir rutas de lectura
 พร้อม · ยังไม่มีการอ่าน|Ready · no reads yet|已就绪 · 未读取|準備完了 · 未読|준비됨 · 읽기 전|Listo · sin lecturas
 ติดตั้งแล้ว · ยังไม่มีการอ่าน|Installed · no reads yet|已安装 · 未读取|インストール済み · 未読|설치됨 · 읽기 전|Instalado · sin lecturas
 ถามโมเดลในเครื่อง|Ask local model|询问本地模型|ローカルモデルに質問|로컬 모델에 질문|Preguntar al modelo local
